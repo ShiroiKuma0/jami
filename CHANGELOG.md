@@ -7,6 +7,38 @@ listed is built on top of stock.
 
 ---
 
+## `20261106-01+2026-11-18.16-14.g0fc04d09+044` — 2026-11-29
+
+Built on upstream 20261106-01 at `0fc04d099`, the same base as `+043`.
+
+### 📞 A sleeping phone no longer makes a call look dead
+
+A stock phone in doze answered a connection request after 41 seconds. Until then the call screen
+showed nothing under the contact's picture, and the call gave up on its own after 30 seconds.
+
+- **The call screen says what it is waiting for.** While the channel to the other device is not
+  open yet, the status line reads “Waiting for the other device…” (「相手の端末を待っています…」,
+  “Čeká se na zařízení protistrany…”). Stock shows an empty line there: the daemon reports no
+  state until the channel is open, and the client's initial state has an empty label.
+- **The call keeps asking.** A device is asked for the call channel up to three times, about
+  90 seconds in all, as long as the call has not been hung up — instead of failing after the
+  first 30 seconds. A call to a device that is truly gone therefore takes up to 90 seconds to
+  end by itself.
+
+### 🔵 Opening a chat with a blue contact dials it
+
+A blue dot means that the contact is announced on the network and no channel to it is open. After
+the app has been in the background every channel is closed, and nothing dialled again until a
+message was sent.
+
+- When a one-to-one conversation is on screen and its dot has stayed blue for two seconds, the
+  app asks every device of that contact for the message channel. Nothing is sent to the contact;
+  the dot turns yellow when a device answers.
+- At most once a minute per contact, since the request wakes a sleeping phone. Never for a group,
+  and never for a red or a yellow dot.
+
+---
+
 ## `20261106-01+2026-11-18.16-14.g0fc04d09+043` — 2026-11-28
 
 Built on upstream 20261106-01 at `0fc04d099`, the same base as `+042`.
