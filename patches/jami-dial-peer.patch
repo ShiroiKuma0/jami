@@ -1,0 +1,88 @@
+--- a/bin/jni/configurationmanager.i
++++ b/bin/jni/configurationmanager.i
+@@ -91,6 +91,7 @@
+ std::vector<std::map<std::string, std::string>> getChannelList(const std::string& accountId, const std::string& connectionId);
+ std::map<std::string, std::string> getProxyRxStats(const std::string& accountId);
+ void reannouncePresence(const std::string& accountId);
++void dialPeer(const std::string& accountId, const std::string& peerUri);
+ std::string addAccount(const std::map<std::string, std::string>& details, const std::string& accountId = "");
+ void removeAccount(const std::string& accountId);
+ void updateProfile(const std::string& accountId, const std::string& displayName, const std::string& avatar, const std::string& fileType, const std::string& botOwner, int32_t flag);
+--- a/src/client/configurationmanager.cpp
++++ b/src/client/configurationmanager.cpp
+@@ -742,6 +742,14 @@
+         acc->reannouncePresence();
+ }
+ 
++// SK-DIALPEER: ask the devices of a contact for a channel now, without sending a message.
++void
++dialPeer(const std::string& accountId, const std::string& peerUri)
++{
++    if (const auto acc = jami::Manager::instance().getAccount<jami::JamiAccount>(accountId))
++        acc->dialPeer(peerUri);
++}
++
+ void
+ removeAccount(const std::string& accountId)
+ {
+--- a/src/jami/configurationmanager_interface.h
++++ b/src/jami/configurationmanager_interface.h
+@@ -66,6 +66,9 @@
+ // SK-REANNOUNCE
+ LIBJAMI_PUBLIC void reannouncePresence(const std::string& accountId);
+ 
++// SK-DIALPEER
++LIBJAMI_PUBLIC void dialPeer(const std::string& accountId, const std::string& peerUri);
++
+ LIBJAMI_PUBLIC bool provideAccountAuthentication(const std::string& accountId,
+                                                  const std::string& credentialsFromUser,
+                                                  const std::string& scheme);
+--- a/src/jamidht/jamiaccount.cpp
++++ b/src/jamidht/jamiaccount.cpp
+@@ -1878,6 +1878,34 @@
+         accountManager_->reannouncePresence();
+ }
+ 
++// SK-DIALPEER: ask every device of a contact for the message channel, without sending anything.
++// The application calls this when a conversation is opened whose contact is announced on the DHT
++// but has no channel to us, so that the contact's dot shows within seconds whether the devices
++// answer. It is the request a message sends ahead of itself, and nothing more: a device that
++// already has the channel is skipped by requestMessageConnection().
++void
++JamiAccount::dialPeer(const std::string& peerUri)
++{
++    if (!accountManager_ || !dht_ || !dht_->isRunning())
++        return;
++    dht::InfoHash peer(peerUri);
++    if (!peer || peerUri == getUsername())
++        return;
++    if (accountManager_->getCertificateStatus(peerUri) == dhtnet::tls::TrustStore::PermissionStatus::BANNED)
++        return;
++    accountManager_->forEachDevice(peer,
++                                   [w = weak(), peerUri, currentDevice = DeviceId(currentDeviceId())](
++                                       const std::shared_ptr<dht::crypto::PublicKey>& dev) {
++                                       auto deviceId = dev->getLongId();
++                                       if (deviceId == currentDevice)
++                                           return;
++                                       dht::ThreadPool::io().run([w, peerUri, deviceId] {
++                                           if (auto shared = w.lock())
++                                               shared->requestMessageConnection(peerUri, deviceId, "");
++                                       });
++                                   });
++}
++
+ void
+ JamiAccount::onTrackedBuddyOnline(const std::string& contactId)
+ {
+--- a/src/jamidht/jamiaccount.h
++++ b/src/jamidht/jamiaccount.h
+@@ -162,6 +162,9 @@
+     /* SK-REANNOUNCE: renew this device's presence announcement now (AccountManager). */
+     void reannouncePresence();
+ 
++    /* SK-DIALPEER: ask every device of this contact for the message channel; sends nothing. */
++    void dialPeer(const std::string& peerUri);
++
+     void setActiveCodecs(const std::vector<unsigned>& list) override;
+ 
+     /**

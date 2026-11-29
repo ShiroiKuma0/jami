@@ -740,6 +740,16 @@ r bash -c 'grep -q SK-REANNOUNCE daemon/src/client/configurationmanager.cpp || (
 # its peer's devices for a channel again every 3 minutes (a proxy account does not); a redial does not count
 # against MAX_RETRIES.
 r bash -c 'grep -q SK-REDIAL daemon/src/im/message_engine.cpp || (cd daemon && patch -flp1) < patches/jami-redial-undelivered.patch'
+# call waits for the device (SK-CALLWAIT, 2026-11-29; idempotent; daemon's OWN source: jamidht/jamiaccount.cpp/.h).
+# AFTER jami-redial-undelivered (jamiaccount.h): generated on top of everything above. A call asks a device for its
+# SIP channel up to three times (3 x dhtnet's 30 s) instead of failing after the first unanswered request — a phone
+# in doze needs 40-50 s to wake. The app shows "Waiting for the other device…" meanwhile (CallFragment).
+r bash -c 'grep -q SK-CALLWAIT daemon/src/jamidht/jamiaccount.cpp || (cd daemon && patch -flp1) < patches/jami-call-wait-for-device.patch'
+# silent dial (SK-DIALPEER, 2026-11-29; idempotent; daemon's OWN source + configurationmanager.i, so it MUST precede
+# make-swig.sh). LAST of the daemon patches, AFTER jami-call-wait-for-device (same two jamiaccount files). Adds
+# libjami::dialPeer(accountId, peerUri): ask every device of a contact for the message channel, sending nothing.
+# The app calls it for a blue contact whose conversation is on screen (ConversationPresenter.dialBluePeerOnce).
+r bash -c 'grep -q SK-DIALPEER daemon/src/client/configurationmanager.cpp || (cd daemon && patch -flp1) < patches/jami-dial-peer.patch'
 
 # CONTRIB SANITY GATE (2026-08-08) — MUST sit between the patch steps and the build.
 #

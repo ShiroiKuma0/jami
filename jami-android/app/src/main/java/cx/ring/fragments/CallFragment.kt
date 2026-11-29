@@ -1133,7 +1133,13 @@ class CallFragment : BaseSupportFragment<CallPresenter, CallView>(), CallView,
     }
 
     override fun updateCallStatus(callState: CallStatus) {
-        binding!!.callStatusTxt.setText(callStateToHumanState(callState))
+        // Only an outgoing call that still rings gets here (CallPresenter). NONE is the state of a
+        // call whose channel to the other device is not open yet: the daemon reports nothing until
+        // it is, and with a phone in doze that takes as long as the waking. Stock showed an empty
+        // line there, which reads as a dead call (2026-11-29).
+        binding!!.callStatusTxt.setText(
+            if (callState == CallStatus.NONE) R.string.sk_call_waiting_device
+            else callStateToHumanState(callState))
     }
 
     /** Receive data from the presenter in order to display valid button to the user */
