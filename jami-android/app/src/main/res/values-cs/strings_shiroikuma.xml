@@ -206,4 +206,5 @@
     <string name="sk_diag_conn_trace_desc">Ukládá do souboru řádky démona o spojeních, zprávách a synchronizaci spolu se všemi diagnostickými řádky, které jsou zde zapnuté. Logcat je během několika minut ztratí. Nejvýše 16 MB.</string>
     <string name="sk_diag_presence">Změny přítomnosti</string>
     <string name="sk_diag_presence_desc">Každá změna přítomnosti kontaktu, kterou démon ohlásí — nepřipojen, ohlášen nebo spojen — spolu se stavem předaným tečce a s uspáním a probuzením účtu. Nejvýše 4 MB.</string>
+    <string name="sk_call_waiting_device">Čeká se na zařízení protistrany…</string>
 </resources>

@@ -1,0 +1,77 @@
+--- a/src/jamidht/jamiaccount.cpp
++++ b/src/jamidht/jamiaccount.cpp
+@@ -133,6 +133,10 @@
+ static constexpr const char MIME_TYPE_PIDF[] {"application/pidf+xml"};
+ static constexpr const char MIME_TYPE_INVITE_JSON[] {"application/invite+json"};
+ static constexpr const char DEVICE_ID_PATH[] {"ring_device"};
++// SK-CALLWAIT: how many times a call asks one device for its SIP channel before it gives up on
++// that device. dhtnet waits 30 s for the answer to one request, and a phone in doze needs longer
++// than that to wake (measured: 41 s and 53 s), so one request is not enough.
++static constexpr unsigned SK_CALL_DIAL_ATTEMPTS {3};
+ static constexpr auto TREATED_PATH = "treatedImMessages"sv;
+ 
+ struct VCardMessageCtx
+@@ -4581,7 +4585,8 @@
+                                   const DeviceId& deviceId,
+                                   const std::string& connectionType,
+                                   bool forceNewConnection,
+-                                  const std::shared_ptr<SIPCall>& pc)
++                                  const std::shared_ptr<SIPCall>& pc,
++                                  unsigned skAttempt)
+ {
+     JAMI_LOG("[Account {}] Request SIP connection to peer {} on device {}", getAccountID(), peerId, deviceId);
+ 
+@@ -4614,13 +4619,39 @@
+     connectionManager_->connectDevice(
+         deviceId,
+         "sip",
+-        [w = weak(), id = std::move(id), pc = std::move(pc)](const std::shared_ptr<dhtnet::ChannelSocket>& socket,
+-                                                             const DeviceId&) {
++        [w = weak(),
++         id = std::move(id),
++         pc = std::move(pc),
++         connectionType,
++         forceNewConnection,
++         skAttempt](const std::shared_ptr<dhtnet::ChannelSocket>& socket, const DeviceId&) {
+             if (socket)
+                 return;
+             auto shared = w.lock();
+             if (!shared)
+                 return;
++            // SK-CALLWAIT: the request went unanswered, which for a phone in doze only means that
++            // it is not awake yet. While the call still waits for this device, ask again instead
++            // of failing the call: the peer answers the request that is current when it wakes.
++            // Posted, because this callback may run inside connectDevice().
++            if (pc && skAttempt + 1 < SK_CALL_DIAL_ATTEMPTS
++                && pc->getConnectionState() == Call::ConnectionState::TRYING) {
++                JAMI_WARNING("[Account {}] [device {}] No answer to the SIP channel request: asking again ({}/{})",
++                             shared->getAccountID(),
++                             id.second,
++                             skAttempt + 2,
++                             SK_CALL_DIAL_ATTEMPTS);
++                dht::ThreadPool::io().run([w, id, pc, connectionType, forceNewConnection, skAttempt] {
++                    auto shared = w.lock();
++                    if (!shared)
++                        return;
++                    // Hung up or connected meanwhile: the call's own state listener handles that.
++                    if (pc->getConnectionState() != Call::ConnectionState::TRYING)
++                        return;
++                    shared->requestSIPConnection(id.first, id.second, connectionType, forceNewConnection, pc, skAttempt + 1);
++                });
++                return;
++            }
+             // If this is triggered, this means that the
+             // connectDevice didn't get any response from the DHT.
+             // Stop searching pending call.
+--- a/src/jamidht/jamiaccount.h
++++ b/src/jamidht/jamiaccount.h
+@@ -982,7 +982,8 @@
+                               const DeviceId& deviceId,
+                               const std::string& connectionType,
+                               bool forceNewConnection = false,
+-                              const std::shared_ptr<SIPCall>& pc = {});
++                              const std::shared_ptr<SIPCall>& pc = {},
++                              unsigned skAttempt = 0); // SK-CALLWAIT: which request of a call this is
+     /**
+      * Ask a device for a SIP channel on a new socket, as the connected
+      * sockets may be stale after a network change.

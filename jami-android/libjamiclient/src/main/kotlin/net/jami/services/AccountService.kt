@@ -1042,6 +1042,31 @@ class AccountService(
         null
     }
 
+    /** When each contact was last dialled silently — see [dialPeer]. */
+    private val peerDialledAt = java.util.concurrent.ConcurrentHashMap<String, Long>()
+
+    /**
+     * Asks every device of a contact for a channel, without sending anything (daemon patch
+     * SK-DIALPEER). Called when a conversation is on screen whose contact is announced on the DHT
+     * but has no channel to us (blue dot): the dot then shows within seconds whether the contact's
+     * devices answer. A sleeping phone is woken by it, so at most once a minute per contact.
+     */
+    fun dialPeer(accountId: String, peerUri: String) {
+        if (peerUri.isEmpty()) return
+        val key = "$accountId:$peerUri"
+        val now = System.currentTimeMillis()
+        val last = peerDialledAt[key]
+        if (last != null && now - last < PEER_DIAL_MIN_INTERVAL_MS) return
+        peerDialledAt[key] = now
+        mExecutor.execute {
+            try {
+                JamiService.dialPeer(accountId, peerUri)
+            } catch (e: Throwable) {
+                Log.w(TAG, "dialPeer failed", e)
+            }
+        }
+    }
+
     /**
      * Renew this account's presence announcement on the DHT now (daemon patch SK-REANNOUNCE).
      *
@@ -2977,6 +3002,7 @@ private const val PRESENCE_REFRESH_HOLD_MS = 60_000L    // hard ceiling per acco
         // All-accounts connection poll cadence (see monitorAllConnections). Fast only while a UI
         // surface is actually on screen; the background consumer is the dead-link alarm, which does
         // not need two-second resolution and was the reason this ran flat out with nothing visible.
+        private const val PEER_DIAL_MIN_INTERVAL_MS = 60_000L
         private const val MONITOR_POLL_FAST_MS = 2_000L
         private const val MONITOR_POLL_SLOW_MS = 180_000L
 

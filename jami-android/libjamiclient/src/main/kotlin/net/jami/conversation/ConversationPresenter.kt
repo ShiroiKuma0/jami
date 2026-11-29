@@ -43,6 +43,7 @@ import net.jami.utils.VCardUtils
 import java.io.File
 import javax.inject.Inject
 import javax.inject.Named
+import java.util.concurrent.TimeUnit
 
 class ConversationPresenter @Inject constructor(
     val contactService: ContactService,
@@ -121,6 +122,34 @@ class ConversationPresenter @Inject constructor(
         view?.let { initView(account, conversation, it) }
     }
 
+    /** The other side of a one-to-one conversation and its dot: (raw id, status). An empty id for a
+     *  group, where there is no single contact to dial. */
+    private val mPeerStatus = BehaviorSubject.create<Pair<String, Contact.PresenceStatus>>()
+
+    private fun peerStatusOf(c: ConversationItemViewModel): Pair<String, Contact.PresenceStatus> {
+        val others = if (c.isGroup()) emptyList() else c.contacts.filter { !it.contact.isUser }
+        val peer = if (others.size == 1) others[0].contact.uri.rawRingId else ""
+        return Pair(peer, c.presenceStatus)
+    }
+
+    /**
+     * While the conversation is on screen: a contact whose dot has stayed blue for two seconds —
+     * announced, but with no channel to us — is asked for a channel once, silently. Blue then turns
+     * yellow when the contact's device answers, instead of saying nothing about whether it would
+     * (2026-11-29). Never for a red dot (nothing to dial) or a yellow one (nothing to do), and the
+     * two seconds let the dot settle after the accounts wake.
+     */
+    private fun dialBluePeerOnce() {
+        mVisibilityDisposable.add(mPeerStatus
+            .distinctUntilChanged()
+            .debounce(2, TimeUnit.SECONDS)
+            .filter { it.first.isNotEmpty() && it.second == Contact.PresenceStatus.AVAILABLE }
+            .firstElement()
+            .subscribe({ p ->
+                mConversation?.let { accountService.dialPeer(it.accountId, p.first) }
+            }) { e -> Log.w(TAG, "dialBluePeerOnce", e) })
+    }
+
     fun pause() {
         mVisibilityDisposable.clear()
         mConversation?.isVisible = false
@@ -130,6 +159,7 @@ class ConversationPresenter @Inject constructor(
     fun resume(isBubble: Boolean) {
         Log.w(TAG, "resume $mConversationUri")
         mVisibilityDisposable.clear()
+        dialBluePeerOnce()
         mVisibilityDisposable.add(mConversationSubject
             .subscribe({ conversation: Conversation ->
                 conversation.isVisible = true
@@ -197,7 +227,10 @@ class ConversationPresenter @Inject constructor(
                 val showPresence = true // Reachability dot for every conversation (1:1 and groups).
                 conversationFacade.observeConversation(account, c, showPresence)
                     .observeOn(uiScheduler)
-                    .doOnNext { convViewModel -> initContact(account, convViewModel, this.view!!) }
+                    .doOnNext { convViewModel ->
+                        initContact(account, convViewModel, this.view!!)
+                        mPeerStatus.onNext(peerStatusOf(convViewModel))
+                    }
             }
             .subscribe())
         disposable.add(Observable.combineLatest(hardwareService.connectivityState, accountService.getObservableAccount(account))
