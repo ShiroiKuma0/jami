@@ -183,7 +183,10 @@ class ConversationFragment : BaseSupportFragment<ConversationPresenter, Conversa
     private val mSmallParticipantAvatars: MutableMap<String, AvatarDrawable> = HashMap()
     private var mapWidth = 0
     private var mapHeight = 0
-    private var marginPxTotal = 0
+    private var marginPxBase = 0
+    /** Height of the delivery line while it shows (0 otherwise): room the list leaves for it. */
+    private var deliveryHintPx = 0
+    private val marginPxTotal: Int get() = marginPxBase + deliveryHintPx
     private var loading = true
     private var accountOffline = false
     private var animating = 0
@@ -750,7 +753,7 @@ class ConversationFragment : BaseSupportFragment<ConversationPresenter, Conversa
         val res = resources
         mapWidth = res.getDimensionPixelSize(R.dimen.location_sharing_minmap_width)
         mapHeight = res.getDimensionPixelSize(R.dimen.location_sharing_minmap_height)
-        marginPxTotal = res.getDimensionPixelSize(R.dimen.conversation_message_input_margin)
+        marginPxBase = res.getDimensionPixelSize(R.dimen.conversation_message_input_margin)
 
         return FragConversationBinding.inflate(inflater, container, false).apply {
             currentBottomView = cvMessageInput
@@ -1483,6 +1486,32 @@ class ConversationFragment : BaseSupportFragment<ConversationPresenter, Conversa
     override fun removeElement(element: Interaction) {
         mAdapter?.remove(element)
         scheduleThreadRender(element.messageId)
+    }
+
+    override fun setDeliveryHint(hint: net.jami.conversation.DeliveryHint, minutes: Int) {
+        val b = binding ?: return
+        val line = b.deliveryHint
+        val text: String? = when (hint) {
+            net.jami.conversation.DeliveryHint.NONE -> null
+            net.jami.conversation.DeliveryHint.SENDING -> getString(R.string.sk_delivery_sending)
+            net.jami.conversation.DeliveryHint.UNREACHABLE -> getString(R.string.sk_delivery_unreachable)
+            net.jami.conversation.DeliveryHint.WAITING_DEVICE ->
+                if (minutes > 0) getString(R.string.sk_delivery_no_answer_for, minutes)
+                else getString(R.string.sk_delivery_waiting_device)
+        }
+        if (text != null) line.text = text
+        val show = text != null
+        if (line.isVisible == show) return
+        // The line stands between the list and the input pill, so the list keeps that much more
+        // room below its last message; a list that showed its end still shows it afterwards.
+        val atEnd = !b.histList.canScrollVertically(1)
+        line.isVisible = show
+        line.post {
+            val bb = binding ?: return@post
+            deliveryHintPx = if (bb.deliveryHint.isVisible) bb.deliveryHint.height else 0
+            bb.histList.updatePadding(bottom = (currentBottomView?.takeIf { it.isVisible }?.height ?: 0) + marginPxTotal)
+            if (atEnd && !threadState.enabled) scrollToEnd()
+        }
     }
 
     override fun setComposingStatus(composingStatus: ComposingStatus) {

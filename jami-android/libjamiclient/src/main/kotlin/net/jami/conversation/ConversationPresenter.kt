@@ -218,6 +218,9 @@ class ConversationPresenter @Inject constructor(
         }
 
         view.hideNumberSpinner()
+        view.setDeliveryHint(DeliveryHint.NONE, 0)
+        // This conversation's own copy of the dot: mPeerStatus outlives a change of conversation.
+        val hintStatus = BehaviorSubject.create<Pair<String, Contact.PresenceStatus>>()
         disposable.add(c.permissions
             .startWithItem(emptySet())
             .observeOn(uiScheduler)
@@ -230,9 +233,40 @@ class ConversationPresenter @Inject constructor(
                     .doOnNext { convViewModel ->
                         initContact(account, convViewModel, this.view!!)
                         mPeerStatus.onNext(peerStatusOf(convViewModel))
+                        hintStatus.onNext(peerStatusOf(convViewModel))
                     }
             }
             .subscribe())
+        // The line under the last outgoing message while its circle is still empty: what the dot
+        // says, put into words, and for how long. A message normally leaves within a second, so
+        // the line waits two before it appears — and goes at once when the message is delivered.
+        disposable.add(Observable.combineLatest(
+            hintStatus,
+            Observable.merge(
+                c.lastEventObservable.map { 0L },
+                c.updatedElements.map { 0L },
+                Observable.interval(20, TimeUnit.SECONDS)   // the minutes move on
+            ).startWithItem(0L)
+        ) { p, _ ->
+            val e = c.lastUndeliveredOutgoing()
+            if (e == null || p.first.isEmpty()) Pair(DeliveryHint.NONE, 0)
+            else {
+                val minutes = ((System.currentTimeMillis() - e.timestamp) / 60_000L).coerceIn(0L, 9_999L).toInt()
+                Pair(when (p.second) {
+                    Contact.PresenceStatus.CONNECTED -> DeliveryHint.SENDING
+                    Contact.PresenceStatus.AVAILABLE -> DeliveryHint.WAITING_DEVICE
+                    else -> DeliveryHint.UNREACHABLE
+                }, minutes)
+            }
+        }
+            .distinctUntilChanged()
+            .switchMap { h ->
+                if (h.first == DeliveryHint.NONE || h.second > 0) Observable.just(h)
+                else Observable.just(h).delay(2, TimeUnit.SECONDS)
+            }
+            .distinctUntilChanged()
+            .observeOn(uiScheduler)
+            .subscribe({ h -> this.view?.setDeliveryHint(h.first, h.second) }) { e -> Log.w(TAG, "delivery hint", e) })
         disposable.add(Observable.combineLatest(hardwareService.connectivityState, accountService.getObservableAccount(account))
             { isConnected: Boolean, a: Account -> isConnected || a.isRegistered }
             .observeOn(uiScheduler)

@@ -148,6 +148,23 @@ class Conversation(
     private val lastEventSubject: Subject<Interaction> = BehaviorSubject.createDefault(Interaction(accountId))
     val lastEventObservable: Observable<Interaction> = lastEventSubject
 
+    /** shiroikuma fork — the newest outgoing message or file if NO PEER has received it yet (the
+     *  bubble still shows the empty circle), else null. The daemon's status map carries the
+     *  sender's own entry too — DISPLAYED for one's own message — so the user is left out, as in
+     *  ConversationAdapter's tick and ConnectionHealth.deliveredToPeer; counted in, every message
+     *  reads as delivered as soon as that entry arrives (2026-11-30: the delivery line vanished
+     *  after a restart for exactly this). */
+    fun lastUndeliveredOutgoing(): Interaction? {
+        val e = lastDeliverableOutgoing() ?: return null
+        if (e.status == Interaction.InteractionStatus.SUCCESS || e.status == Interaction.InteractionStatus.DISPLAYED)
+            return null
+        val received = e.statusMap.any { (k, v) ->
+            (v == Interaction.MessageStates.SUCCESS || v == Interaction.MessageStates.DISPLAYED) &&
+                findContact(Uri.fromId(k))?.isUser != true
+        }
+        return if (received) null else e
+    }
+
     /** shiroikuma fork — the newest OUTGOING deliverable interaction (TEXT or DATA_TRANSFER), for
      *  the stuck-message scan (ConnectionHealth). Calls and contact events carry no delivery
      *  receipt, so they must not mask a stuck message/file behind them (2026-07-24: an undelivered

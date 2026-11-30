@@ -334,7 +334,7 @@ class ConversationFacade(
              conversation.contactUpdates.switchMap { c -> mContactService.observeContact(conversation.accountId, c, hasPresence) },
              if (hasPresence) mAccountService.connectionStatusMap
              else Observable.just(emptyMap<String, net.jami.model.Contact.PresenceStatus>()),
-             if (hasPresence) conversation.currentStateObservable.map { lastOutgoingUndelivered(it.first) }.startWithItem(false)
+             if (hasPresence) conversation.currentStateObservable.map { lastOutgoingUndelivered(conversation, it.first) }.startWithItem(false)
              else Observable.just(false)
          ) { mode, profile, contacts, connMap, undelivered ->
              // "Best status" of the counterparties: per member take the better of its live connection and
@@ -350,7 +350,14 @@ class ConversationFacade(
                  for (cvm in contacts) {
                      if (cvm.contact.isUser) continue
                      val uri = cvm.contact.uri.rawRingId
-                     val conn = (if (uri != null) connMap[uri] else null) ?: net.jami.model.Contact.PresenceStatus.OFFLINE
+                     var conn = (if (uri != null) connMap[uri] else null) ?: net.jami.model.Contact.PresenceStatus.OFFLINE
+                     // The connection map says AVAILABLE for a request that is merely under way —
+                     // OUR request. While a stuck message marks the contact as verified unreachable,
+                     // that is no evidence of the contact: every unanswered redial used to paint a
+                     // red dot blue again for its 30 s (2026-11-30). Only an open channel counts.
+                     if (conn == net.jami.model.Contact.PresenceStatus.AVAILABLE && uri != null &&
+                         net.jami.utils.PeerReachability.isUnreachable(conversation.accountId, uri))
+                         conn = net.jami.model.Contact.PresenceStatus.OFFLINE
                      val s = if (rank(conn) >= rank(cvm.presence)) conn else cvm.presence
                      if (s == net.jami.model.Contact.PresenceStatus.CONNECTED) { best = s; break }
                      if (s == net.jami.model.Contact.PresenceStatus.AVAILABLE) best = s
@@ -371,14 +378,20 @@ class ConversationFacade(
 
     /** Is the last outgoing message still undelivered (sending/pending/failed)? Keeps the presence dot
      *  honest — a contact we can't deliver to right now (e.g. an un-accepted invite) is not shown yellow. */
-    private fun lastOutgoingUndelivered(e: net.jami.model.interaction.Interaction): Boolean {
+    private fun lastOutgoingUndelivered(conversation: Conversation, e: net.jami.model.interaction.Interaction): Boolean {
         if (e.isIncoming) return false
         if (e.type != net.jami.model.interaction.Interaction.InteractionType.TEXT &&
             e.type != net.jami.model.interaction.Interaction.InteractionType.DATA_TRANSFER) return false
+        // The status map carries the sender's own entry as well (DISPLAYED for one's own message):
+        // counted in, every message read as delivered and this cap never applied (2026-11-30). The
+        // user is left out, as in Conversation.lastUndeliveredOutgoing.
         val delivered = e.status == net.jami.model.interaction.Interaction.InteractionStatus.SUCCESS ||
             e.status == net.jami.model.interaction.Interaction.InteractionStatus.DISPLAYED ||
-            e.statusMap.values.any { it == net.jami.model.interaction.Interaction.MessageStates.SUCCESS ||
-                it == net.jami.model.interaction.Interaction.MessageStates.DISPLAYED }
+            e.statusMap.any { (k, v) ->
+                (v == net.jami.model.interaction.Interaction.MessageStates.SUCCESS ||
+                    v == net.jami.model.interaction.Interaction.MessageStates.DISPLAYED) &&
+                    conversation.findContact(net.jami.model.Uri.fromId(k))?.isUser != true
+            }
         if (delivered) return false
         // Only a message stuck for a while counts — a freshly-sent one is pending for a second or two
         // (e.g. each test-swarm canary ping), and shouldn't flicker the dot off CONNECTED.

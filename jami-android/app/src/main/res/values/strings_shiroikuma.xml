@@ -219,4 +219,8 @@
     <string name="sk_diag_presence">Presence changes</string>
     <string name="sk_diag_presence_desc">Each presence change the daemon reports for a contact — offline, announced or connected — with what the dot was given, and when an account sleeps or wakes. Up to 4 MB.</string>
     <string name="sk_call_waiting_device">Waiting for the other device…</string>
+    <string name="sk_delivery_waiting_device">Waiting for the device to answer…</string>
+    <string name="sk_delivery_no_answer_for">No answer from the device for %1$d min.</string>
+    <string name="sk_delivery_sending">Connected — sending…</string>
+    <string name="sk_delivery_unreachable">The contact is not reachable. The message will be sent when it returns.</string>
 </resources>

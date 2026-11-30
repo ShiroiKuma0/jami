@@ -192,4 +192,8 @@
     <string name="sk_diag_presence">在席状態の変化</string>
     <string name="sk_diag_presence_desc">デーモンが連絡先ごとに知らせる在席状態の変化(オフライン・告知あり・接続中)と、そのとき点に与えた状態、アカウントの休止と再開を記録します。最大4 MB。</string>
     <string name="sk_call_waiting_device">相手の端末を待っています…</string>
+    <string name="sk_delivery_waiting_device">相手の端末の応答を待っています…</string>
+    <string name="sk_delivery_no_answer_for">相手の端末から %1$d 分間応答がありません。</string>
+    <string name="sk_delivery_sending">接続済み — 送信中…</string>
+    <string name="sk_delivery_unreachable">相手に接続できません。戻り次第、送信します。</string>
 </resources>
