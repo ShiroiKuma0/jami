@@ -7,6 +7,55 @@ listed is built on top of stock.
 
 ---
 
+## `20261106-01+2026-11-18.16-14.g0fc04d09+048` — 2026-11-30
+
+Built on upstream 20261106-01 at `0fc04d099`, the same base as `+044`.
+
+### ⏳ A waiting message says why it waits
+
+A sent message with an empty circle said nothing: the contact could be asleep, unreachable, or
+about to receive it. Stock shows the circle and no more.
+
+- **A status line above the input field**, right-aligned, in a one-to-one conversation whose last
+  message is not delivered yet:
+  - “Waiting for the device to answer…” (「相手の端末の応答を待っています…」, “Čeká se na odpověď
+    zařízení…”) while the contact is announced on the network and no channel is open;
+  - “No answer from the device for N min.” (「相手の端末から N 分間応答がありません。」, “Zařízení už
+    N min neodpovídá.”) once the wait has passed a minute, counted up;
+  - “Connected — sending…” (「接続済み — 送信中…」, “Spojeno — odesílá se…”) while a channel is open;
+  - “The contact is not reachable. The message will be sent when it returns.”
+    (「相手に接続できません。戻り次第、送信します。」, “Kontakt není dosažitelný. Zpráva se odešle, až
+    se vrátí.”) when the dot is red.
+- The line appears two seconds after sending, so a message that goes straight through shows
+  nothing, and it disappears the moment the circle fills. The message list keeps its place when
+  the line comes and goes. Never shown for a group.
+
+### 📤 Leaving the app no longer strands a message
+
+The accounts go to sleep five seconds after the app leaves the screen. A message sent just before
+that to a sleeping phone was left waiting until the app was opened again or a push arrived.
+
+- While the last outgoing message of any conversation is undelivered and younger than two minutes,
+  the accounts stay awake under a partial wake lock, checked every ten seconds. The hold ends the
+  moment the message is delivered, and after two minutes at the latest.
+
+### 🔴 The dot tells the truth about an unanswering contact
+
+- **A red verdict stays red.** When the connection watchdog had found a contact unreachable, each
+  of our own connection attempts repainted its dot blue for 30 seconds. An attempt of ours in
+  progress no longer counts as a sign of life.
+- **A yellow dot drops to blue** when the last message to that contact has stayed undelivered for
+  more than 20 seconds. The check existed and never fired: it read the sender's own entry in the
+  message's status map — which is always “displayed” for one's own message — as a delivery.
+- Every “was it delivered?” test in the app now leaves that entry out, through one shared function.
+
+### 📦 Packaging
+
+- The build reads the signing password from a file outside the repository; it is no longer
+  written in the build instructions.
+
+---
+
 ## `20261106-01+2026-11-18.16-14.g0fc04d09+044` — 2026-11-29
 
 Built on upstream 20261106-01 at `0fc04d099`, the same base as `+043`.
