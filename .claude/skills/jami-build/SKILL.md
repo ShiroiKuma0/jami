@@ -38,7 +38,7 @@ Only the **Android client repo** is forked — not the `jami-project` meta-tree.
 | Java/Kotlin namespace (unchanged) | `cx.ring` |
 | Product flavor | `withUnifiedPush` (Google-free push via a UnifiedPush distributor, e.g. ntfy) → task `assembleWithUnifiedPushRelease`. Working runtime config, confirmed on-device by 白い熊: pick the **UnifiedPush connectivity mode** (Settings → Connectivity; sets `enablePushNotifications=true` + `enablePermanentService=false`), keep **UPnP ON**, keep **"Run in background" OFF** (that flag = `enablePermanentService` = always-on Local-DHT-node mode ≈ 11% CPU). Push works with **"Use DHT proxy" OFF** (it is NOT required for push — proven). Do NOT prescribe proxy/UPnP/background changes from theory; trust 白い熊's tested setup. The old `noPush` flavor kept the daemon awake 24/7 and is retired. |
 | Target ABI | `arm64-v8a` only, via `-Parchs=arm64-v8a` |
-| Custom signing keystore | `~/.android-keystores/jami-custom.jks` (PKCS12, alias `jami-custom`, passphrase `jami-shiroikuma`) |
+| Custom signing keystore | `~/.android-keystores/jami-custom.jks` (PKCS12, alias `jami-custom`; the password is read from `~/.android-keystores/jami-custom.pw`, mode 600, and is never written into a tracked file) |
 | Output APK directory | `~/tmp/` (local backup) + on-device `/sdcard/tmp/` |
 | Build host | Tuxedo OS (Ubuntu Noble base) |
 | Build JDK | OpenJDK 21 at `/usr/lib/jvm/java-21-openjdk-amd64` (Java target is 17; 21 host builds it fine) |
@@ -347,8 +347,9 @@ export SDKMANAGER=$(find ~/android-sdk/cmdline-tools -name sdkmanager -type f 2>
 r bash -c 'yes | "$SDKMANAGER" --channel=1 --licenses'
 r "$SDKMANAGER" --channel=1 "ndk;30.0.16248370" "cmake;4.1.2" "build-tools;36.1.0" "platforms;android-36"
 
-mkdir -p ~/.android-keystores
-[ -f ~/.android-keystores/jami-custom.jks ] || r keytool -genkeypair -v -keystore ~/.android-keystores/jami-custom.jks -storetype PKCS12 -keyalg RSA -keysize 4096 -validity 10000 -alias jami-custom -dname "CN=shiroikuma jami, O=shiroikuma, C=JP" -storepass jami-shiroikuma -keypass jami-shiroikuma
+# The keystore cannot be recreated: a new key would not update the installed app. If it or its
+# password file is missing, restore both from backup; never generate a new one.
+[ -f ~/.android-keystores/jami-custom.jks ] && [ -f ~/.android-keystores/jami-custom.pw ] || echo -e "\033[1;31m>>> restore ~/.android-keystores/jami-custom.jks and jami-custom.pw from backup\033[0m"
 ```
 
 ## First-time clone
@@ -840,7 +841,7 @@ if [[ "$ans" =~ ^[Yy]$ ]]; then
     unsigned_apk=$(ls -t app/build/outputs/apk/withUnifiedPush/release/*.apk 2>/dev/null | head -1)
     r ls -lh "$unsigned_apk"
     r zipalign -p -f 4 "$unsigned_apk" /tmp/jami-aligned.apk
-    r apksigner sign --ks ~/.android-keystores/jami-custom.jks --ks-key-alias jami-custom --ks-pass pass:jami-shiroikuma --key-pass pass:jami-shiroikuma --out /tmp/jami-signed.apk /tmp/jami-aligned.apk
+    r apksigner sign --ks ~/.android-keystores/jami-custom.jks --ks-key-alias jami-custom --ks-pass file:$HOME/.android-keystores/jami-custom.pw --out /tmp/jami-signed.apk /tmp/jami-aligned.apk
     r apksigner verify --verbose /tmp/jami-signed.apk
 
     # SK-PATCHSUM stamps — written ONLY here, after a fully successful build. Writing them at gate
