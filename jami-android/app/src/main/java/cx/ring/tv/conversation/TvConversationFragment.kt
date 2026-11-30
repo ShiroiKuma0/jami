@@ -590,6 +590,7 @@ class TvConversationFragment : BaseSupportFragment<ConversationPresenter, Conver
     }
 
     override fun setComposingStatus(composingStatus: ComposingStatus) {}
+    override fun setDeliveryHint(hint: net.jami.conversation.DeliveryHint, minutes: Int) {}
     override fun setConversationColor(@ColorInt color: Int) {
         mAdapter?.setPrimaryColor(getConversationColor(requireContext(), color))
     }

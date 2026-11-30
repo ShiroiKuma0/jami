@@ -853,6 +853,30 @@ class AccountService(
         accountId in backgroundDeactivatedAccounts &&
             mAccountList.firstOrNull { it.accountId == accountId }?.isActive == false
 
+    /**
+     * SK-SENDHOLD (2026-11-30). How long the newest outgoing message that nobody has received yet
+     * still asks the accounts to stay awake: [windowMs] from the moment it was sent, 0 when every
+     * conversation's last outgoing message is delivered or older than that. Read from the model at
+     * the moment of the decision, so every way of sending is covered — the chat, a bubble, a share.
+     */
+    fun undeliveredOutgoingHoldLeftMs(windowMs: Long): Long {
+        val now = System.currentTimeMillis()
+        var left = 0L
+        try {
+            for (a in ArrayList(mAccountList)) for (c in ArrayList(a.getConversations())) {
+                val e = c.lastUndeliveredOutgoing() ?: continue
+                // A stamp slightly ahead of this clock still counts; one far ahead is not ours to trust.
+                val l = e.timestamp + windowMs - now
+                if (l > 0 && l <= windowMs + 5_000L) left = maxOf(left, minOf(l, windowMs))
+            }
+        } catch (e: Exception) {
+            // The conversation maps are plain HashMaps written on the daemon executor; a scan
+            // that collides with a write is simply repeated at the next recheck.
+            Log.w(TAG, "undeliveredOutgoingHoldLeftMs", e)
+        }
+        return left
+    }
+
     // When the background optimization last put each account to sleep, and last woke it.
     private val backgroundSleepAt = ConcurrentHashMap<String, Long>()
     private val backgroundWakeAt = ConcurrentHashMap<String, Long>()

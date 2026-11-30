@@ -55,6 +55,9 @@ interface ConversationView {
     fun updateElement(element: Interaction)
     fun removeElement(element: Interaction)
     fun setComposingStatus(composingStatus: ComposingStatus)
+    /** What is happening to the last outgoing message while nobody has received it yet, and for
+     *  how many whole minutes it has been waiting. */
+    fun setDeliveryHint(hint: DeliveryHint, minutes: Int)
     fun setConversationColor(color: Int)
     fun setConversationSymbol(symbol: CharSequence)
     fun startSaveFile(file: DataTransfer, fileAbsolutePath: String)
@@ -71,4 +74,16 @@ interface ConversationView {
     fun shareText(body: String)
     fun goToSearchMessage(messageId: String)
     fun openConversation(accountId: String, conversationUri: Uri)
+}
+
+/** shiroikuma fork — the line shown while the last outgoing message still has its empty circle. */
+enum class DeliveryHint {
+    /** Delivered, or not a one-to-one conversation: no line. */
+    NONE,
+    /** The contact is announced but has no channel to us: its device has been asked and has not answered yet. */
+    WAITING_DEVICE,
+    /** A channel is open and the message is on its way. */
+    SENDING,
+    /** The contact is offline: the message leaves when it returns. */
+    UNREACHABLE
 }

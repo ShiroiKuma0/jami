@@ -112,6 +112,11 @@ abstract class JamiApplication : Application() {
         // Recheck cadence while the watchdog says the push leg is not proven — long enough that a
         // standing outage costs nothing, short enough to sleep soon after the leg comes back.
         private const val SLEEP_UNSAFE_RECHECK_MS = 60_000L
+        // SK-SENDHOLD: how long a message that nobody has received yet keeps the accounts awake
+        // after the app left the screen — three of dhtnet's 30 s waits for a device in doze, and
+        // room for the late answer — and how often the hold looks whether it was delivered.
+        private const val OUTGOING_HOLD_MS = 120_000L
+        private const val OUTGOING_HOLD_RECHECK_MS = 10_000L
         // Longest single hold an automation caller may ask for (bridge_wake minutes are clamped).
         private const val MAX_AUTOMATION_HOLD_MS = 30 * 60_000L
 
@@ -312,6 +317,37 @@ abstract class JamiApplication : Application() {
     // realtime; 0 = none waits). See armDeferredWake.
     private val deferredNoiseAt = AtomicLong(0L)
 
+    // SK-SENDHOLD: keeps the CPU up while an undelivered message holds the accounts awake. With
+    // the screen off the phone would otherwise suspend and the accounts would be awake in name
+    // only. Not reference-counted and always taken with a timeout, so it cannot outlive the hold.
+    private val outgoingHoldLock: android.os.PowerManager.WakeLock? by lazy {
+        try {
+            (getSystemService(POWER_SERVICE) as android.os.PowerManager)
+                .newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, "shiroikuma:send-hold")
+                .apply { setReferenceCounted(false) }
+        } catch (e: Exception) {
+            Log.w(TAG, "send hold: wake lock", e)
+            null
+        }
+    }
+    private var outgoingHoldActive = false
+
+    /** Main thread. Takes or drops the send hold's wake lock and says so once per hold. */
+    private fun setOutgoingHold(leftMs: Long) {
+        val on = leftMs > 0
+        try {
+            if (on) outgoingHoldLock?.acquire(leftMs + 5_000L)
+            else if (outgoingHoldActive) outgoingHoldLock?.takeIf { it.isHeld }?.release()
+        } catch (e: Exception) {
+            Log.w(TAG, "send hold: wake lock", e)
+        }
+        if (on != outgoingHoldActive) {
+            outgoingHoldActive = on
+            wakeLog(if (on) "send hold: an undelivered message keeps the accounts awake (${leftMs / 1000}s left)"
+                    else "send hold: over")
+        }
+    }
+
     private val deactivateRunnable = Runnable {
         // Belt to scheduleBackgroundDeactivation's braces: guard the act itself, not only the
         // scheduling, so no caller can reach a teardown by posting this runnable directly.
@@ -329,6 +365,13 @@ abstract class JamiApplication : Application() {
         val messageGraceRemaining = lastMessagePushTime.get() + PUSH_GRACE_MS - now
         val graceRemaining = maxOf(callGraceRemaining, messageGraceRemaining, lastPushTime.get() + PUSH_GRACE_MS - now)
         val automationHoldRemaining = automationHoldUntil.get() - now
+        // SK-SENDHOLD: a message sent a moment ago that nobody has received yet. Before this the
+        // accounts went to sleep five seconds after the app left the screen, with the message
+        // still waiting for a device in doze to answer — it then left with the next wake, up to a
+        // cooldown later. The bridge has had such a hold since its 13-minute delivery; a message
+        // typed by hand had none.
+        val outgoingHoldRemaining = mAccountService.undeliveredOutgoingHoldLeftMs(OUTGOING_HOLD_MS)
+        setOutgoingHold(outgoingHoldRemaining)
         val episodeStart = backgroundActiveSince.get()
         val capReached = episodeStart != 0L && now - episodeStart >= MAX_BACKGROUND_ACTIVE_MS
         when {
@@ -345,6 +388,8 @@ abstract class JamiApplication : Application() {
             // The bridge's "keep awake" switch: a home phone on a charger whose whole job is to
             // relay must never sleep its accounts.
             cx.ring.automation.Bridge.keepAwake() -> scheduleBackgroundDeactivation(CALL_ACTIVE_RECHECK_MS)
+            outgoingHoldRemaining > 0 ->
+                scheduleBackgroundDeactivation(minOf(outgoingHoldRemaining, OUTGOING_HOLD_RECHECK_MS))
             messageGraceRemaining > 0 -> scheduleBackgroundDeactivation(messageGraceRemaining)
             // Recent push/token refresh: wait out the grace window unless the episode cap is reached.
             graceRemaining > 0 && !capReached -> scheduleBackgroundDeactivation(graceRemaining)
