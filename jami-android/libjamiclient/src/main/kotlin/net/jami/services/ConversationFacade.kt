@@ -114,6 +114,11 @@ class ConversationFacade(
         return lastMessage
     }
 
+    /** Removes the text notification of a conversation without marking anything read. */
+    fun cancelTextNotification(conversation: Conversation) {
+        mNotificationService.cancelTextNotification(conversation.accountId, conversation.uri)
+    }
+
     private fun readMessages(conversation: Conversation): String? {
         val messages = conversation.readMessages()
         var lastRead: String? = null

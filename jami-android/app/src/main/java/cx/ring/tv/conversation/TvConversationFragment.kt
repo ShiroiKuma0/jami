@@ -578,6 +578,10 @@ class TvConversationFragment : BaseSupportFragment<ConversationPresenter, Conver
 
     override fun scrollToEnd() {}
 
+    override fun showUnseenFrom(messageId: String) {
+        presenter.latestSeen()
+    }
+
     override fun scrollToMessage(messageId: String, flash: Boolean) {}
 
     override fun updateContact(contact: ContactViewModel) {

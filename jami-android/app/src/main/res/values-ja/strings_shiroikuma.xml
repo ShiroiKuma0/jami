@@ -196,4 +196,5 @@
     <string name="sk_delivery_no_answer_for">相手の端末から %1$d 分間応答がありません。</string>
     <string name="sk_delivery_sending">接続済み — 送信中…</string>
     <string name="sk_delivery_unreachable">相手に接続できません。戻り次第、送信します。</string>
+    <string name="sk_conv_new_marker">新着</string>
 </resources>

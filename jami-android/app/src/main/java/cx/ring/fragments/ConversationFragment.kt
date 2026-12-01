@@ -172,6 +172,102 @@ class ConversationFragment : BaseSupportFragment<ConversationPresenter, Conversa
     }
     private val visibleAdapter: ConversationAdapter?
         get() = if (threadState.enabled) threadAdapter else mAdapter
+
+    // shiroikuma, 2026-12-01 — messages that arrived while the pane was not on screen.
+    /** The first of them: it carries the “New” line. Cleared when the pane stops. */
+    private var unseenFromId: String? = null
+    /** In the thread timeline, the root that stands for it. */
+    private var unseenMarkerAlt: String? = null
+    /** The list has not been brought to [unseenFromId] yet (its data may still be loading). */
+    private var pendingUnseenScroll = false
+    /** The presenter waits for [ConversationPresenter.latestSeen]. */
+    private var awaitingSeen = false
+    private var seenScheduled = false
+    /** The list showed its end at the last look: when its content grows, it follows. */
+    private var stuckToEnd = true
+    private val seenRunnable = Runnable {
+        seenScheduled = false
+        if (awaitingSeen && latestOnScreen()) {
+            awaitingSeen = false
+            presenter.latestSeen()
+        }
+    }
+    private val seenFocusListener = android.view.ViewTreeObserver.OnWindowFocusChangeListener { checkSeen() }
+
+    override fun showUnseenFrom(messageId: String) {
+        unseenFromId = messageId
+        unseenMarkerAlt = null
+        pendingUnseenScroll = true
+        awaitingSeen = true
+        binding?.histList?.invalidateItemDecorations()
+        applyUnseenScroll()
+        binding?.histList?.post { checkSeen() }
+    }
+
+    /** Brings the first unseen message into view, the end of the one before it still showing. */
+    private fun applyUnseenScroll() {
+        if (!pendingUnseenScroll) return
+        val id = unseenFromId ?: return
+        val list = binding?.histList ?: return
+        val adapter = visibleAdapter ?: return
+        var position = adapter.getMessagePosition(id)
+        if (position == -1 && threadState.enabled && threadState.rootId == null)
+            threads?.rootId(id)?.let {
+                unseenMarkerAlt = it
+                position = adapter.getMessagePosition(it)
+            }
+        if (position == -1) return
+        pendingUnseenScroll = false
+        stuckToEnd = false
+        list.invalidateItemDecorations()
+        (list.layoutManager as? LinearLayoutManager)?.scrollToPositionWithOffset(
+            position, (UNSEEN_CONTEXT_DP * resources.displayMetrics.density).toInt()
+        )
+        list.post { checkSeen() }
+    }
+
+    /** The newest message is on screen, in front of the user. */
+    private fun latestOnScreen(): Boolean {
+        val list = binding?.histList ?: return false
+        if (!isResumed || activity?.hasWindowFocus() != true) return false
+        if (!list.isLaidOut || !list.isShown) return false
+        if ((visibleAdapter?.itemCount ?: 0) == 0) return false
+        return !list.canScrollVertically(1)
+    }
+
+    /** Messages count as read once the newest one has stayed on screen for [SEEN_DWELL_MS]. */
+    private fun checkSeen() {
+        if (!awaitingSeen) return
+        val list = binding?.histList ?: return
+        if (latestOnScreen()) {
+            if (!seenScheduled) {
+                seenScheduled = true
+                list.postDelayed(seenRunnable, SEEN_DWELL_MS)
+            }
+        } else if (seenScheduled) {
+            seenScheduled = false
+            list.removeCallbacks(seenRunnable)
+        }
+    }
+
+    /**
+     * A list that showed its end keeps showing it when its content grows afterwards — a received
+     * file is first a small card and becomes a tall picture without any new element, which used to
+     * leave the picture below the edge (2026-12-01).
+     */
+    private fun followGrowingEnd() {
+        val list = binding?.histList ?: return
+        if (!list.canScrollVertically(1)) {
+            if (!pendingUnseenScroll) stuckToEnd = true
+        } else if (stuckToEnd) {
+            val manager = list.layoutManager as? LinearLayoutManager
+            val count = list.adapter?.itemCount ?: 0
+            if (count > 0 && manager?.findLastVisibleItemPosition() == count - 1)
+                list.post { if (stuckToEnd) binding?.histList?.scrollBy(0, 1_000_000) }
+            else stuckToEnd = false
+        }
+        checkSeen()
+    }
     private val animation = ValueAnimator()
     private var mPreferences: SharedPreferences? = null
     private var mCurrentPhoto: File? = null
@@ -283,6 +379,8 @@ class ConversationFragment : BaseSupportFragment<ConversationPresenter, Conversa
         if (position == -1 && threadState.enabled && threadState.rootId == null)
             threads?.rootId(id)?.let { position = adapter.getMessagePosition(it) }
         if (position == -1) return
+        stuckToEnd = false
+        pendingUnseenScroll = false
         (list.layoutManager as? LinearLayoutManager)
             ?.scrollToPositionWithOffset(position, pendingThreadOffset)
         if (pendingThreadHighlight) {
@@ -615,6 +713,7 @@ class ConversationFragment : BaseSupportFragment<ConversationPresenter, Conversa
                     if (incoming.any { it.isIncoming })
                         announceIncomingMessageForAccessibility()
                 }
+                applyUnseenScroll()
                 showThreadScreen()
             }, { error ->
                 cancelThreadScreenTransition()
@@ -661,6 +760,7 @@ class ConversationFragment : BaseSupportFragment<ConversationPresenter, Conversa
                     revealThreadMessage(root)
                 }
             }
+            if (!threadState.enabled) applyUnseenScroll()
             binding?.histList?.doOnNextLayout {
                 it.animate()
                     .alpha(1f)
@@ -672,8 +772,10 @@ class ConversationFragment : BaseSupportFragment<ConversationPresenter, Conversa
 
     override fun scrollToEnd() {
         visibleAdapter?.let { adapter ->
-            if (adapter.itemCount > 0)
+            if (adapter.itemCount > 0) {
+                stuckToEnd = true
                 binding?.histList?.scrollToPosition(adapter.itemCount - 1)
+            }
         }
     }
 
@@ -717,6 +819,8 @@ class ConversationFragment : BaseSupportFragment<ConversationPresenter, Conversa
             if (position == -1)
                 return
 
+            stuckToEnd = false
+            pendingUnseenScroll = false
             histList.scrollToPosition(position)
 
             if (highlight) {
@@ -925,6 +1029,10 @@ class ConversationFragment : BaseSupportFragment<ConversationPresenter, Conversa
                 val visibleLatestThreshold = 8
                 override fun onScrollStateChanged(recyclerView: RecyclerView, newState: Int) {}
                 override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
+                    if (dy != 0) {
+                        stuckToEnd = !recyclerView.canScrollVertically(1)
+                        checkSeen()
+                    }
                     val layoutManager = recyclerView.layoutManager as? LinearLayoutManager ?: return
                     if (threadState.rootId == null && histList.adapter != mSearchAdapter
                         && layoutManager.findFirstVisibleItemPosition() < visibleLoadThreshold
@@ -939,6 +1047,11 @@ class ConversationFragment : BaseSupportFragment<ConversationPresenter, Conversa
                     else fabLatest.hide()
                 }
             })
+
+            histList.addItemDecoration(cx.ring.sk.SkNewMarker { id ->
+                id == unseenFromId || id == unseenMarkerAlt
+            })
+            histList.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> followGrowingEnd() }
 
             (histList.itemAnimator as? DefaultItemAnimator)?.supportsChangeAnimations = false
             histList.adapter = visibleAdapter
@@ -1563,13 +1676,29 @@ class ConversationFragment : BaseSupportFragment<ConversationPresenter, Conversa
         super.onStart()
         accountPreferences?.registerOnSharedPreferenceChangeListener(threadPreferenceListener)
         applyThreadPreference()
+        binding?.root?.viewTreeObserver?.addOnWindowFocusChangeListener(seenFocusListener)
         presenter.resume(mIsBubble)
         mAdapter?.setTypingAnimationsActive(true)
         threadAdapter?.setTypingAnimationsActive(true)
     }
 
+    override fun onResume() {
+        super.onResume()
+        binding?.histList?.post { checkSeen() }
+    }
+
     override fun onStop() {
         super.onStop()
+        binding?.root?.viewTreeObserver?.removeOnWindowFocusChangeListener(seenFocusListener)
+        binding?.histList?.let {
+            it.removeCallbacks(seenRunnable)
+            if (unseenFromId != null) it.invalidateItemDecorations()
+        }
+        seenScheduled = false
+        awaitingSeen = false
+        pendingUnseenScroll = false
+        unseenFromId = null
+        unseenMarkerAlt = null
         accountPreferences?.unregisterOnSharedPreferenceChangeListener(threadPreferenceListener)
         mAdapter?.setTypingAnimationsActive(false)
         threadAdapter?.setTypingAnimationsActive(false)
@@ -2273,6 +2402,10 @@ class ConversationFragment : BaseSupportFragment<ConversationPresenter, Conversa
         private const val STATE_PHOTO = "pendingPhoto"
         @Deprecated("Use daemon feature")
         const val KEY_PREFERENCE_CONVERSATION_LAST_READ = "lastRead"
+        /** How long the newest message must stay on screen before the conversation counts as read. */
+        private const val SEEN_DWELL_MS = 1500L
+        /** How much of the message before the first unseen one stays in view above it. */
+        private const val UNSEEN_CONTEXT_DP = 48
         const val EXTRA_SHOW_MAP = "showMap"
         private const val REQUEST_CODE_FILE_PICKER = 1000
         private const val REQUEST_PERMISSION_CAMERA = 1001
