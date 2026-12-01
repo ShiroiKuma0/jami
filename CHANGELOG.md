@@ -7,6 +7,40 @@ listed is built on top of stock.
 
 ---
 
+## `20261106-01+2026-11-18.16-14.g0fc04d09+049` — 2026-12-01
+
+Built on upstream 20261106-01 at `0fc04d099`, the same base as `+048`.
+
+### 🟡 A message that arrived off screen stays unread until it is shown
+
+On a two-pane screen the last conversation starts together with the app. Stock marks everything
+read the moment the conversation pane starts, so the unread border of the row was gone before it
+could be seen, and the sender was told “displayed” for a message nobody had looked at.
+
+- **Starting the pane no longer marks read what arrived while it was off screen.** The messages are
+  marked read — the border goes, the read receipt is sent — once the newest message has stayed on
+  screen for 1.5 seconds with the app in front. In a long backlog that is when the end is reached.
+- The notification is still removed as soon as the pane starts.
+- A message that arrives while the conversation is on screen is marked read at once, as before.
+  Bubbles and the TV screens keep the previous behaviour.
+
+### 🔖 A “New” line above the first unseen message
+
+- A thin line with “New” (「新着」, “Nové”) above the first message that arrived while the
+  conversation was off screen, in the colour of the unread border. It stays until the conversation
+  is left.
+- The pane scrolls to that message when it starts, the end of the message before it still showing.
+
+### 🖼 A received picture stays in view
+
+A file arrives as a small card and grows into a picture without any new element; the list only
+followed appended elements, so the picture ended up below the edge.
+
+- A list that shows its end follows when its content grows afterwards. A list scrolled away from
+  its end, or brought to a message by a jump, is left where it is.
+
+---
+
 ## `20261106-01+2026-11-18.16-14.g0fc04d09+048` — 2026-11-30
 
 Built on upstream 20261106-01 at `0fc04d099`, the same base as `+044`.
