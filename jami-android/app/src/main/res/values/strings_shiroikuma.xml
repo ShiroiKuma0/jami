@@ -223,4 +223,5 @@
     <string name="sk_delivery_no_answer_for">No answer from the device for %1$d min.</string>
     <string name="sk_delivery_sending">Connected — sending…</string>
     <string name="sk_delivery_unreachable">The contact is not reachable. The message will be sent when it returns.</string>
+    <string name="sk_conv_new_marker">New</string>
 </resources>

@@ -284,6 +284,24 @@ class Conversation(
         return interactions
     }
 
+    /**
+     * The first of the incoming messages at the end of the history that were never read — what
+     * arrived while the conversation was not on screen. Null when the newest message is read or
+     * is our own (shiroikuma, 2026-12-01).
+     */
+    @Synchronized
+    fun firstUnseenIncoming(): Interaction? {
+        if (!isSwarm) return null
+        var first: Interaction? = null
+        for (n in aggregateHistory.indices.reversed()) {
+            val i = aggregateHistory[n]
+            if (i.type == Interaction.InteractionType.INVALID) continue
+            if (i.isRead || !i.isIncoming || (lastRead != null && i.messageId == lastRead)) break
+            first = i
+        }
+        return first
+    }
+
     @Synchronized
     fun getMessage(messageId: String): Interaction? = mMessages[messageId]
 

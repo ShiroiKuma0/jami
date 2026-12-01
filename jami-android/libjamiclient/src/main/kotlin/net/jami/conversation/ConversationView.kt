@@ -26,6 +26,10 @@ import java.io.File
 interface ConversationView {
     fun refreshView(conversation: List<Interaction>)
     fun scrollToEnd()
+    /** Messages from [messageId] on arrived while the conversation was not on screen: mark the
+     *  place, bring it into view and report [ConversationPresenter.latestSeen] once the newest
+     *  message has really been shown. */
+    fun showUnseenFrom(messageId: String)
     fun scrollToMessage(messageId: String, highlight: Boolean = true)
     fun updateContact(contact: ContactViewModel)
     fun displayContact(conversation: ConversationItemViewModel)

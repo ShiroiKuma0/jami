@@ -211,4 +211,5 @@
     <string name="sk_delivery_no_answer_for">Zařízení už %1$d min neodpovídá.</string>
     <string name="sk_delivery_sending">Spojeno — odesílá se…</string>
     <string name="sk_delivery_unreachable">Kontakt není dosažitelný. Zpráva se odešle, až se vrátí.</string>
+    <string name="sk_conv_new_marker">Nové</string>
 </resources>

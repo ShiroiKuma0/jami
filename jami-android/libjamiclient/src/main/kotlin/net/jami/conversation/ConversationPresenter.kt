@@ -150,7 +150,28 @@ class ConversationPresenter @Inject constructor(
             }) { e -> Log.w(TAG, "dialBluePeerOnce", e) })
     }
 
+    /** True while messages that arrived off screen wait to be shown before they count as read. */
+    private var mUnseenPending = false
+
+    private fun readNow(conversation: Conversation, cancelNotification: Boolean) {
+        mCompositeDisposable.add(Completable.fromAction {
+            accountService.getAccount(conversation.accountId)?.let { account ->
+                conversationFacade.readMessages(account, conversation, cancelNotification)}
+        }
+            .subscribeOn(Schedulers.computation())
+            .subscribe())
+    }
+
+    /** The view reports that the newest message has been on screen, in front of the user. */
+    fun latestSeen() {
+        if (!mUnseenPending) return
+        mUnseenPending = false
+        val conversation = mConversation ?: return
+        if (conversation.isVisible) readNow(conversation, !conversation.isBubble)
+    }
+
     fun pause() {
+        mUnseenPending = false
         mVisibilityDisposable.clear()
         mConversation?.isVisible = false
         mConversation?.isBubble = false
@@ -162,14 +183,21 @@ class ConversationPresenter @Inject constructor(
         dialBluePeerOnce()
         mVisibilityDisposable.add(mConversationSubject
             .subscribe({ conversation: Conversation ->
+                // What arrived while the conversation was not on screen is not read just because
+                // the pane starts — on a two-pane screen the last conversation starts with the app,
+                // which took the unread border off its row and told the sender "displayed" before
+                // anything was seen (2026-12-01). The view reports when it has been shown.
+                val unseen = if (isBubble) null else conversation.firstUnseenIncoming()?.messageId
                 conversation.isVisible = true
                 conversation.isBubble = isBubble
-                mCompositeDisposable.add(Completable.fromAction {
-                    accountService.getAccount(conversation.accountId)?.let { account ->
-                        conversationFacade.readMessages(account, conversation, !isBubble)}
+                val v = view
+                if (unseen == null || v == null) {
+                    readNow(conversation, !isBubble)
+                } else {
+                    mUnseenPending = true
+                    conversationFacade.cancelTextNotification(conversation)
+                    v.showUnseenFrom(unseen)
                 }
-                    .subscribeOn(Schedulers.computation())
-                    .subscribe())
             }) { e -> Log.e(TAG, "Error loading conversation", e) })
     }
 
