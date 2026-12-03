@@ -7,6 +7,33 @@ listed is built on top of stock.
 
 ---
 
+## `20261106-01+2026-11-18.16-14.g0fc04d09+051` — 2026-12-03
+
+Built on upstream 20261106-01 at `0fc04d099`, the same base as `+049`. Builds `+050` and `+051`
+are one change; `+050` was not released.
+
+### ⚙️ The “App settings” pill on the UI page opens the settings
+
+The UI page is shown inside the settings page. Its first pill asked for the settings to be opened,
+found them open already, and did nothing.
+
+- **The pill closes the UI page and shows the app's settings list**, whether the UI page was reached
+  through the settings or directly from the status dot, a dialog pill or the menu.
+
+### ℹ️ The UI page says what the app is
+
+- **A folding block under the index pills**, folded until opened and remembered as left, headed by
+  the app's own icon and its label.
+- It lists the package, the version and the version code, the upstream version and the upstream
+  commit the build is based on (hash, date and time in UTC), the build flavour and type, when the
+  app was first installed, when this version was installed, since when the process has been running
+  and for how long, the author, the app it is based on, and the licence.
+- The values can be selected and copied.
+- **A “Source code on GitHub” pill** opens the fork's repository.
+- English, Japanese and Czech.
+
+---
+
 ## `20261106-01+2026-11-18.16-14.g0fc04d09+049` — 2026-12-01
 
 Built on upstream 20261106-01 at `0fc04d099`, the same base as `+048`.
