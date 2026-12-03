@@ -506,6 +506,25 @@ class SettingsFragment :
         }
     }
 
+    /** The UI page's “App settings” pill: leave whatever sub-page is shown and show this page's own
+     *  list. The UI page lives INSIDE this fragment, so asking the activity for “settings” found
+     *  them already open and did nothing (白い熊, 2026-12-03). */
+    internal fun showOwnList() {
+        val binding = binding ?: return
+        val fm = childFragmentManager
+        if (fm.backStackEntryCount > 0)
+            fm.popBackStackImmediate(null, androidx.fragment.app.FragmentManager.POP_BACK_STACK_INCLUSIVE)
+        // Opened by a jump straight to the UI page: that page is not on the back stack.
+        fm.findFragmentById(R.id.fragment_container)?.let { fm.beginTransaction().remove(it).commitNow() }
+        jumpedDirectlyToFonts = false
+        binding.donateButton.isVisible = DonationUtils.isDonationPeriod()
+        onAppBarScrollTargetViewChanged(binding.scrollview)
+        onToolbarTitleChanged(getString(R.string.menu_item_app_settings))
+        backPressedCallback.isEnabled = false
+        binding.fragmentContainer.isVisible = false
+        binding.scrollview.scrollTo(0, 0)
+    }
+
     override fun onDestroyView() {
         super.onDestroyView()
         binding = null
