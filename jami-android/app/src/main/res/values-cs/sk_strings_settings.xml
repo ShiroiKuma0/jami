@@ -229,4 +229,22 @@
         <item quantity="many">Smazáno %1$d souboru.</item>
         <item quantity="other">Smazáno %1$d souborů.</item>
     </plurals>
+    <string name="sk_set_about_package">Balíček</string>
+    <string name="sk_set_about_version">Verze</string>
+    <string name="sk_set_about_code">Kód verze</string>
+    <string name="sk_set_about_upstream_version">Původní verze</string>
+    <string name="sk_set_about_upstream_commit">Původní commit</string>
+    <string name="sk_set_about_upstream_commit_value">%1$s z %2$s %3$s UTC</string>
+    <string name="sk_set_about_build">Sestavení</string>
+    <string name="sk_set_about_first_installed">První instalace</string>
+    <string name="sk_set_about_updated">Instalace této verze</string>
+    <string name="sk_set_about_running">Spuštěno od</string>
+    <string name="sk_set_about_running_value">%1$s (%2$s)</string>
+    <string name="sk_set_about_uptime">%1$d d %2$d h %3$d min</string>
+    <string name="sk_set_about_author">Autor</string>
+    <string name="sk_set_about_author_value">白い熊</string>
+    <string name="sk_set_about_based_on">Založeno na</string>
+    <string name="sk_set_about_based_on_value">GNU Jami od Savoir-faire Linux Inc.</string>
+    <string name="sk_set_about_licence">Licence</string>
+    <string name="sk_set_about_source">Zdrojový kód na GitHubu</string>
 </resources>

@@ -410,7 +410,9 @@ class FontsSettingsFragment : Fragment() {
             setPadding(dp(16f), dp(6f), dp(16f), dp(2f))
             addView(actionRow(getString(R.string.sk_set_app_settings), getString(R.string.sk_set_app_settings_desc),
                 main = true, opens = true, glyph = SkGlyph.GEAR) {
-                (activity as? cx.ring.client.HomeActivity)?.goToAdvancedSettings()
+                // This page is shown inside the settings page: ask that one for its own list.
+                (parentFragment as? SettingsFragment)?.showOwnList()
+                    ?: (activity as? cx.ring.client.HomeActivity)?.goToAdvancedSettings()
             }.first)
         })
         val sections = uiSections()
@@ -434,8 +436,116 @@ class FontsSettingsFragment : Fragment() {
                     rebuild()
                 }), matchWrap())
         })
+        addAppInfo(c)
         val open = storedOpen()
         for (s in sections) addFoldingSection(c, s, s.key in open)
+    }
+
+    /** What this app is, under the index: its label, package, version, the upstream commit it is
+     *  based on, when it was installed, since when the process runs, who made it, and the pill to
+     *  the fork's repository. Read from the installed package, so it is true for what is running. */
+    private fun addAppInfo(c: LinearLayout) {
+        val ctx = requireContext()
+        val pm = ctx.packageManager
+        val info = try { pm.getPackageInfo(ctx.packageName, 0) } catch (e: Exception) { null }
+        val stamp = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.ROOT)
+        fun at(ms: Long) = stamp.format(java.util.Date(ms))
+        val versionName = info?.versionName ?: cx.ring.BuildConfig.VERSION_NAME
+        // <upstream>+<base date>.<HH-MM>.g<sha>+<build>; a build without the pin has fewer parts.
+        val parts = versionName.split('+')
+        val pin = parts.getOrNull(1)?.takeIf { ".g" in it }
+        val rows = ArrayList<Pair<String, String>>()
+        rows += getString(R.string.sk_set_about_package) to ctx.packageName
+        rows += getString(R.string.sk_set_about_version) to versionName
+        info?.let { rows += getString(R.string.sk_set_about_code) to androidx.core.content.pm.PackageInfoCompat.getLongVersionCode(it).toString() }
+        rows += getString(R.string.sk_set_about_upstream_version) to "GNU Jami " + parts[0]
+        if (pin != null) {
+            val sha = pin.substringAfterLast(".g")
+            val day = pin.substringBefore('.')
+            val time = pin.substringAfter('.', "").substringBefore('.').replace('-', ':')
+            rows += getString(R.string.sk_set_about_upstream_commit) to
+                getString(R.string.sk_set_about_upstream_commit_value, sha, day, time)
+        }
+        rows += getString(R.string.sk_set_about_build) to cx.ring.BuildConfig.FLAVOR + " · " + cx.ring.BuildConfig.BUILD_TYPE
+        if (info != null) {
+            rows += getString(R.string.sk_set_about_first_installed) to at(info.firstInstallTime)
+            rows += getString(R.string.sk_set_about_updated) to at(info.lastUpdateTime)
+        }
+        val up = android.os.SystemClock.elapsedRealtime() - android.os.Process.getStartElapsedRealtime()
+        val min = up / 60_000L
+        rows += getString(R.string.sk_set_about_running) to getString(R.string.sk_set_about_running_value,
+            at(System.currentTimeMillis() - up),
+            getString(R.string.sk_set_about_uptime, (min / 1440).toInt(), (min / 60 % 24).toInt(), (min % 60).toInt()))
+        rows += getString(R.string.sk_set_about_author) to getString(R.string.sk_set_about_author_value)
+        rows += getString(R.string.sk_set_about_based_on) to getString(R.string.sk_set_about_based_on_value)
+        rows += getString(R.string.sk_set_about_licence) to "GPL-3.0-or-later"
+
+        c.addView(View(ctx).apply {
+            setBackgroundColor(skColor(SkRole.DIVIDER))
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 1).apply { topMargin = dp(4f) }
+        })
+        // Folds like the sections below it, and is folded until opened: the app's own icon, its
+        // label as the heading, › folded and ⌄ open.
+        val box = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = matchWrap()
+            setPadding(dp(16f), 0, dp(16f), dp(4f))
+            visibility = View.GONE
+        }
+        val title = TextView(ctx).apply {
+            text = ctx.applicationInfo.loadLabel(pm)
+            setTextColor(heading)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f)
+            setTypeface(typeface, Typeface.BOLD)
+            background = underlineBg(heading)
+            setPadding(0, 0, dp(6f), dp(4f))
+        }
+        val iconSize = maxOf(dp(18f), Math.round(title.textSize * 1.25f))
+        val mark = android.widget.ImageView(ctx)
+        fun show(now: Boolean) {
+            box.visibility = if (now) View.VISIBLE else View.GONE
+            mark.setImageDrawable(SkGlyphDrawable(if (now) SkGlyph.EXPAND else SkGlyph.CHEVRON, heading, dp(22f)))
+        }
+        c.addView(LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutParams = matchWrap()
+            setPadding(dp(16f), dp(8f), dp(14f), dp(6f))
+            isClickable = true
+            addView(android.widget.ImageView(ctx).apply {
+                setImageDrawable(ctx.applicationInfo.loadIcon(pm))
+            }, LinearLayout.LayoutParams(iconSize, iconSize).apply { marginEnd = dp(10f) })
+            addView(title, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+            addView(View(ctx), LinearLayout.LayoutParams(0, 1, 1f))
+            addView(mark, LinearLayout.LayoutParams(dp(22f), dp(22f)))
+            setOnClickListener {
+                val now = box.visibility != View.VISIBLE
+                show(now)
+                saveOpen(KEY_ABOUT, now)
+            }
+        })
+        show(KEY_ABOUT in storedOpen())
+        // Label column as wide as the widest label, values aligned behind it.
+        val table = android.widget.TableLayout(ctx).apply { setColumnShrinkable(1, true) }
+        for ((k, v) in rows) table.addView(android.widget.TableRow(ctx).apply {
+            addView(TextView(ctx).apply {
+                text = k; setTextColor(dim); setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+                setPadding(0, dp(2f), dp(14f), dp(2f))
+            })
+            addView(TextView(ctx).apply {
+                text = v; setTextColor(yellow); setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+                setPadding(0, dp(2f), 0, dp(2f))
+                setTextIsSelectable(true)
+            })
+        })
+        box.addView(table, matchWrap())
+        val repo = getString(R.string.sk_set_about_repo_url)
+        box.addView(actionRow(getString(R.string.sk_set_about_source), repo, glyph = SkGlyph.OPEN) {
+            try { startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, Uri.parse(repo))) }
+            catch (e: Exception) { Toast.makeText(ctx, R.string.no_browser_app_installed, Toast.LENGTH_SHORT).show() }
+        }.first)
+        c.addView(box)
     }
 
     /** One top-level section: the 1 px divider, a heading that folds its rows (› folded, ⌄ open),
@@ -1846,6 +1956,8 @@ class FontsSettingsFragment : Fragment() {
     private companion object {
         const val KEY_ORDER = "sk_ui_section_order"
         const val KEY_OPEN = "sk_ui_sections_open"
+        /** The app-info block under the index: in the stored set when unfolded. Not a section key. */
+        const val KEY_ABOUT = "about"
         const val KEY_LANG_FIRST = "sk_ui_language_first_v1"
 
         /** Icon and section colour of the older per-surface groups, by the group's stable key. */

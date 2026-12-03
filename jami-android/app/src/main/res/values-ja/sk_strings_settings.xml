@@ -220,4 +220,22 @@
     <plurals name="sk_set_diag_deleted">
         <item quantity="other">%1$d 個のファイルを削除しました。</item>
     </plurals>
+    <string name="sk_set_about_package">パッケージ</string>
+    <string name="sk_set_about_version">バージョン</string>
+    <string name="sk_set_about_code">バージョンコード</string>
+    <string name="sk_set_about_upstream_version">元のバージョン</string>
+    <string name="sk_set_about_upstream_commit">元のコミット</string>
+    <string name="sk_set_about_upstream_commit_value">%1$s（%2$s %3$s UTC）</string>
+    <string name="sk_set_about_build">ビルド</string>
+    <string name="sk_set_about_first_installed">初回インストール</string>
+    <string name="sk_set_about_updated">このバージョンのインストール</string>
+    <string name="sk_set_about_running">起動日時</string>
+    <string name="sk_set_about_running_value">%1$s（%2$s）</string>
+    <string name="sk_set_about_uptime">%1$d日%2$d時間%3$d分</string>
+    <string name="sk_set_about_author">作者</string>
+    <string name="sk_set_about_author_value">白い熊</string>
+    <string name="sk_set_about_based_on">元のアプリ</string>
+    <string name="sk_set_about_based_on_value">GNU Jami（Savoir-faire Linux Inc.）</string>
+    <string name="sk_set_about_licence">ライセンス</string>
+    <string name="sk_set_about_source">GitHub のソースコード</string>
 </resources>

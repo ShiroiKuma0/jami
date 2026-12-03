@@ -223,4 +223,23 @@
         <item quantity="one">Deleted %1$d file.</item>
         <item quantity="other">Deleted %1$d files.</item>
     </plurals>
+    <string name="sk_set_about_package">Package</string>
+    <string name="sk_set_about_version">Version</string>
+    <string name="sk_set_about_code">Version code</string>
+    <string name="sk_set_about_upstream_version">Upstream version</string>
+    <string name="sk_set_about_upstream_commit">Upstream commit</string>
+    <string name="sk_set_about_upstream_commit_value">%1$s of %2$s %3$s UTC</string>
+    <string name="sk_set_about_build">Build</string>
+    <string name="sk_set_about_first_installed">First installed</string>
+    <string name="sk_set_about_updated">This version installed</string>
+    <string name="sk_set_about_running">Running since</string>
+    <string name="sk_set_about_running_value">%1$s (%2$s)</string>
+    <string name="sk_set_about_uptime">%1$d d %2$d h %3$d min</string>
+    <string name="sk_set_about_author">Author</string>
+    <string name="sk_set_about_author_value">白い熊</string>
+    <string name="sk_set_about_based_on">Based on</string>
+    <string name="sk_set_about_based_on_value">GNU Jami by Savoir-faire Linux Inc.</string>
+    <string name="sk_set_about_licence">Licence</string>
+    <string name="sk_set_about_source">Source code on GitHub</string>
+    <string name="sk_set_about_repo_url" translatable="false">https://github.com/ShiroiKuma0/jami</string>
 </resources>
