@@ -234,6 +234,10 @@ abstract class JamiApplication : Application() {
      *  flavor's active backend supports rotation (FCM does). */
     open fun rotatePushToken() {}
 
+    /** Ask for the push token again when none is held (SK-TOKENRETRY). Called at a network change.
+     *  No-op unless the flavor's active backend fetches a token itself (FCM does). */
+    open fun retryPushTokenIfMissing() {}
+
     /** Re-announce the token we already hold to the daemon, without deleting anything. The cheap,
      *  safe half of a push-leg repair: it fixes the case where the app's token is perfectly good
      *  but the daemon never registered it (e.g. a rotation that landed while every account was

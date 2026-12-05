@@ -35,7 +35,7 @@ object NetProbe {
                     val txid = ByteArray(12)
                     SecureRandom().nextBytes(txid)
                     System.arraycopy(txid, 0, req, 8, 12)
-                    val addr = InetAddress.getByName(HOST)
+                    val addr = address() ?: return@repeat
                     s.send(DatagramPacket(req, req.size, addr, PORT))
                     val buf = ByteArray(256)
                     val resp = DatagramPacket(buf, buf.size)
@@ -55,9 +55,63 @@ object NetProbe {
     /** True iff a bare TCP connection to the TURN server succeeds — the relay/proxy path.
      *  Blocking: call from a background thread only. */
     fun tcpWorks(): Boolean = try {
-        Socket().use { it.connect(InetSocketAddress(HOST, PORT), TIMEOUT_MS); true }
+        val addr = address()
+        if (addr == null) false
+        else Socket().use { it.connect(InetSocketAddress(addr, PORT), TIMEOUT_MS); true }
     } catch (_: Exception) {
+        forgetAddress()
         false
+    }
+
+    // ---- The server's address (2026-12-05) ----
+    //
+    // Each probe used to resolve the name afresh through the system: three look-ups per check, each
+    // an IPv4 and an IPv6 question, and on a network without IPv6 the second has no answer. Huawei's
+    // Wi-Fi watcher counts every such question as a failed DNS query of this app
+    // (hw.wifipro.uid_dns_fail_count rose by one to five at every network check). So: ask for the
+    // IPv4 address only, and keep the answer for a while. A failed TCP probe or a network change
+    // drops it, so that a moved server or a new network is looked up again.
+    private const val ADDR_TTL_MS = 30 * 60_000L
+    @Volatile private var addr: InetAddress? = null
+    @Volatile private var addrAtMs = 0L
+
+    /** Forget the cached address — at a network change, and after a probe that failed. */
+    fun forgetAddress() { addr = null }
+
+    private fun address(): InetAddress? {
+        val t = System.currentTimeMillis()
+        addr?.let { if (t - addrAtMs < ADDR_TTL_MS) return it }
+        val a = resolveV4(HOST) ?: return null
+        addr = a; addrAtMs = t
+        return a
+    }
+
+    /** One A question, no AAAA. BLOCKING. Null when the name does not resolve in time. */
+    private fun resolveV4(host: String): InetAddress? {
+        if (android.os.Build.VERSION.SDK_INT >= 29) {
+            try {
+                val latch = java.util.concurrent.CountDownLatch(1)
+                var out: InetAddress? = null
+                android.net.DnsResolver.getInstance().query(
+                    null, host, android.net.DnsResolver.TYPE_A, android.net.DnsResolver.FLAG_EMPTY,
+                    java.util.concurrent.Executor { it.run() }, null,
+                    object : android.net.DnsResolver.Callback<List<InetAddress>> {
+                        override fun onAnswer(answer: List<InetAddress>, rcode: Int) {
+                            out = answer.firstOrNull(); latch.countDown()
+                        }
+                        override fun onError(error: android.net.DnsResolver.DnsException) { latch.countDown() }
+                    })
+                if (latch.await(TIMEOUT_MS.toLong(), java.util.concurrent.TimeUnit.MILLISECONDS) && out != null)
+                    return out
+            } catch (_: Throwable) {
+                // fall through to the system look-up
+            }
+        }
+        return try {
+            InetAddress.getAllByName(host).firstOrNull { it is java.net.Inet4Address }
+        } catch (_: Exception) {
+            null
+        }
     }
 
     // ---- Cached verdict (2026-07-26) ----

@@ -209,6 +209,15 @@ object ConnectionWatchdog {
     @Volatile private var firstHealthyMs = 0L                 // when this process first saw ≥1 account connected
     private const val STARTUP_FAST_WINDOW_MS = 10 * 60_000L   // early-life period with the halved stale window
     private const val STARTUP_STALL_GRACE_MS = 60_000L        // enabled-but-unregistered this long after start = cold-start stall
+    // The cold-start stall is a fact about a START. It used to be measured from the process start
+    // with no end, so on 2026-12-05 it fired 14 minutes into a process ("none registered 840s"):
+    // the accounts had just woken from background sleep, three seconds after the Wi-Fi had been
+    // left and rejoined, and all four were re-registered — every peer socket dropped — for a state
+    // a few seconds old. After this window an all-unregistered state is the rescue's business
+    // (ZERO_REG_LIMIT_MS, which measures how long the state itself has stood), and a single
+    // account's is the proxy guard's.
+    private const val STARTUP_STALL_WINDOW_MS = 10 * 60_000L
+    @Volatile private var lastNetChangeMs = 0L         // the network path last changed (0 = not in this process)
     @Volatile private var lastAnyConnectedMs = 0L          // when any account last held a live connection
     @Volatile private var lastIdleRearmMs = 0L             // last cheap presence re-arm while all-quiet (throttle)
     @Volatile private var lastWedgeMs = 0L                 // when a wedge was last seen (linger-off clock)
@@ -234,6 +243,10 @@ object ConnectionWatchdog {
     private fun log(c: Context, line: String) = UiPrefs.appendRecoveryLog(c, "${stamp()}  $line")
 
     /** The proxy guard works on threads of its own; its lines join the history on ours. */
+    /** True while this process holds a token of the selected push backend. */
+    private fun holdsPushToken(): Boolean =
+        cx.ring.application.JamiApplication.instance?.pushToken?.first?.isNotEmpty() == true
+
     private fun guardLog(c: Context): (String) -> Unit {
         val app = c.applicationContext
         return { line -> handler.post { log(app, line) } }
@@ -517,6 +530,55 @@ object ConnectionWatchdog {
     // sleeping phone. So while a message waits, its recipient is asked again at a sane pace —
     // after 2, 5, 10 minutes, then every 15 — whatever the dot says. Nothing is sent to the peer
     // but the request; an account on the full DHT is left to the daemon.
+    //
+    // 2026-12-06: a file to a Slave waited four minutes although the Slave answered in 2 s. The
+    // Master's Wi-Fi had been left and rejoined in the middle of the first connection; the daemon
+    // dialled again 0.3 s BEFORE the new network was up, that attempt died, and the first retry
+    // here came only 2 min after the message had been found stuck. So: (1) the first request goes
+    // out the moment the message is found stuck, the steps follow it; (2) a few seconds after a
+    // network change every recipient of an undelivered message is asked at once, whatever its
+    // age and whatever the account's mode (dialAfterNetworkChange); (3) the wedge detector leaves
+    // a stuck message alone for REDIAL_WEDGE_GRACE_MS after a request for it — on that night it
+    // "recovered" the account four seconds after the channel had opened.
+    private const val REDIAL_WEDGE_GRACE_MS = 90_000L
+    private const val NET_DIAL_FIRST_MS = 6_000L
+    private const val NET_DIAL_SECOND_MS = 20_000L
+    private val dialledAt = java.util.concurrent.ConcurrentHashMap<String, Long>()
+    private var netDialRunnables: List<Runnable> = emptyList()
+
+    /** True while a request for this stuck message's recipient is under way or has just been made. */
+    private fun dialUnderWay(m: ConnectionHealth.StuckMsg, t: Long): Boolean =
+        (dialledAt[redialKey(m.accountId, m.memberUri)] ?: 0L).let { it != 0L && t - it < REDIAL_WEDGE_GRACE_MS }
+
+    /** Called at a network change: once the new network has had a moment, ask the devices of every
+     *  recipient an undelivered message is waiting for. Twice, because an account may still be
+     *  registering at the first pass; the second pass asks only those the first could not. */
+    fun dialAfterNetworkChange(c: Context, accounts: AccountService) {
+        val app = c.applicationContext
+        netDialRunnables.forEach { handler.removeCallbacks(it) }
+        val done = java.util.Collections.synchronizedSet(HashSet<String>())
+        fun pass(n: Int) = Runnable { runCatching {
+            val t = now()
+            val local = ConnectionHealth.localAccountUris(accounts)
+            accounts.getAccounts().filter { it.isJami && it.isRegistered && !accounts.isBackgroundDeactivated(it.accountId) }.forEach { acc ->
+                // "now" pushed forward by the stuck threshold: every undelivered message, however young.
+                ConnectionHealth.accountStuckMessages(acc, t + ConnectionHealth.STUCK_MSG_MS + 1, local)
+                    .map { it.memberUri }.distinct().forEach { uri ->
+                        val key = redialKey(acc.accountId, uri)
+                        if (!done.add(key)) return@forEach
+                        val raw = uri.removePrefix("jami:").removePrefix("ring:")
+                        dialledAt[key] = t
+                        redials[key]?.let { it.lastMs = t }
+                        accounts.dialPeer(acc.accountId, raw, force = true)
+                        log(app, "acct ${acc.accountId.take(6)}: network changed — asking the devices of ${raw.take(8)}… for the undelivered message (pass $n)")
+                    }
+            }
+        }.onFailure { e -> log(app, "dial after network change FAILED (${e.javaClass.simpleName}: ${e.message})") } }
+        val a = pass(1); val b = pass(2)
+        netDialRunnables = listOf(a, b)
+        handler.postDelayed(a, NET_DIAL_FIRST_MS)
+        handler.postDelayed(b, NET_DIAL_SECOND_MS)
+    }
     private class Redial(val firstMs: Long) { var count = 0; var lastMs = 0L; var nextMs = 0L }
     private val redials = java.util.concurrent.ConcurrentHashMap<String, Redial>()
     private val REDIAL_STEPS_MS = longArrayOf(2 * 60_000L, 5 * 60_000L, 10 * 60_000L)
@@ -536,12 +598,13 @@ object ConnectionWatchdog {
         if (!acc.isRegistered || !acc.isDhtProxyEnabled) return
         for (uri in stuck) {
             val raw = uri.removePrefix("jami:").removePrefix("ring:")
-            val r = redials.getOrPut(redialKey(acc.accountId, uri)) { Redial(t).apply { nextMs = t + REDIAL_STEPS_MS[0] } }
+            val r = redials.getOrPut(redialKey(acc.accountId, uri)) { Redial(t).apply { nextMs = t } }
             if (t < r.nextMs) continue
             r.count++; r.lastMs = t
-            val gap = REDIAL_STEPS_MS.getOrNull(r.count) ?: REDIAL_STEADY_MS
+            val gap = REDIAL_STEPS_MS.getOrNull(r.count - 1) ?: REDIAL_STEADY_MS
             r.nextMs = t + gap
-            accounts.dialPeer(acc.accountId, raw)
+            dialledAt[redialKey(acc.accountId, uri)] = t
+            accounts.dialPeer(acc.accountId, raw, force = true)
             log(c, "acct ${acc.accountId.take(6)}: message to ${raw.take(8)}… still undelivered — asking its devices again (#${r.count}, next in ${gap / 60_000}m)")
         }
     }
@@ -563,18 +626,31 @@ object ConnectionWatchdog {
     @Volatile private var netAlive = true
     @Volatile private var netCheckInFlight = false
     private const val NET_VERDICT_TTL_MS = 90_000L
+    private const val NET_DOWN_CONFIRM_MS = 8_000L
 
     private fun ensureNetVerdict(c: Context, onReady: () -> Unit) {
         if (now() - netVerdictMs < NET_VERDICT_TTL_MS) { onReady(); return }
         if (netCheckInFlight) return
         netCheckInFlight = true
         Thread({
-            val udp = NetProbe.udpWorks(); val tcp = NetProbe.tcpWorks()
+            var udp = NetProbe.udpWorks(); var tcp = NetProbe.tcpWorks()
+            // A "down" is never believed on one look (2026-12-06): the check ran in the very second
+            // the Wi-Fi was left and rejoined, read DOWN, and two accounts were re-registered on top
+            // of what the drop itself had cost. Wait for the network to settle and look again; only
+            // two failures a few seconds apart are an outage.
+            var repeated = false
+            if (!udp && !tcp) {
+                repeated = true
+                try { Thread.sleep(NET_DOWN_CONFIRM_MS) } catch (_: InterruptedException) {}
+                NetProbe.forgetAddress()
+                udp = NetProbe.udpWorks(); tcp = NetProbe.tcpWorks()
+            }
             handler.post {
                 netAlive = udp || tcp
                 netVerdictMs = now()
                 netCheckInFlight = false
-                log(c, "network check: UDP=${if (udp) "ok" else "×"} TCP=${if (tcp) "ok" else "×"} → ${if (netAlive) "alive" else "DOWN"}")
+                log(c, "network check: UDP=${if (udp) "ok" else "×"} TCP=${if (tcp) "ok" else "×"} → ${if (netAlive) "alive" else "DOWN"}" +
+                    if (repeated) (if (netAlive) " (the first look failed; repeated after ${NET_DOWN_CONFIRM_MS / 1000}s)" else " (twice, ${NET_DOWN_CONFIRM_MS / 1000}s apart)") else "")
                 onReady()
             }
         }, "net-verify").start()
@@ -1073,6 +1149,9 @@ object ConnectionWatchdog {
      *  Costs one STUN datagram pair and one TCP connect, throttled — negligible, but not free, so it
      *  does not run on an unchanged network. */
     fun onNetworkChanged(c: Context) {
+        lastNetChangeMs = now()
+        NetProbe.forgetAddress()
+        runCatching { cx.ring.application.JamiApplication.instance?.retryPushTokenIfMissing() }
         // Before the throttle below: a proxy avoided on the last network is eligible on this one.
         runCatching { ProxyGuard.onNetworkChanged(c, guardLog(c)) }
         val t = now()
@@ -1697,6 +1776,8 @@ object ConnectionWatchdog {
         // exists to prevent; "a real push seen by THIS process" was the right idea with no clock
         // on it. Staying awake on a false positive costs battery; sleeping on a false negative
         // costs every incoming message, so the trade is not symmetric and the window is generous.
+        // No token held, no sleep: whatever pushes arrive belong to an older registration.
+        if (!holdsPushToken()) return false
         val lastPush = PushEvidence.lastRealPushMs
         if (lastPush != 0L) return now() - lastPush <= PUSH_EVIDENCE_STALE_MS
         // No push seen yet this process: a passed end-to-end self-test may stand in for one, but
@@ -1841,8 +1922,13 @@ object ConnectionWatchdog {
             // for ZERO_REG_LIMIT_MS it is acted on regardless, throttled by its own clock so it can
             // never hot-loop.
             val rescue = enabled > 0 && netUp && zeroFor >= ZERO_REG_LIMIT_MS &&
+                t - lastNetChangeMs > STARTUP_STALL_GRACE_MS &&
                 t - lastZeroRegRecoverMs >= ZERO_REG_RETRY_MS
+            // Only at a start, only for a state that has itself stood for the grace, and never while
+            // a network change is still settling (a band switch leaves Wi-Fi for a second by design).
             if (enabled > 0 && netUp && sinceStart > STARTUP_STALL_GRACE_MS &&
+                sinceStart < STARTUP_STALL_WINDOW_MS && zeroFor >= STARTUP_STALL_GRACE_MS &&
+                t - lastNetChangeMs > STARTUP_STALL_GRACE_MS &&
                 sinceWake > STARTUP_STALL_GRACE_MS && !recentWedge(t)) {
                 log(c, "startup stall — $enabled account(s) enabled, none registered ${sinceStart / 1000}s → full-DHT re-register")
                 lastZeroRegRecoverMs = t
@@ -1897,7 +1983,10 @@ object ConnectionWatchdog {
         val stuckSuffix = if (stuck.isNotEmpty()) "; ${stuck.size} undelivered (${offlineCount} to offline — benign)" else ""
 
         // A stuck message to a REACHABLE contact is genuine wedge evidence regardless of the health count.
-        if (wedgeEvidence.isNotEmpty()) { wedgeWithLedger(c, accounts, wedgeEvidence, t, healthy); return }
+        // …unless its recipient has just been asked: the channel that request opens shows the peer
+        // CONNECTED seconds before the message is acknowledged (2026-12-06).
+        val wedgeNow = wedgeEvidence.filterNot { dialUnderWay(it, t) }
+        if (wedgeNow.isNotEmpty()) { wedgeWithLedger(c, accounts, wedgeNow, t, healthy); return }
         if (healthy > 0) { log(c, "base check ok — $healthy/$reg healthy [$summary]$stuckSuffix"); return }
 
         // healthy == 0. Reachability-max (2026-07-21): on an idle network real inbound is naturally
@@ -1978,8 +2067,13 @@ object ConnectionWatchdog {
             if (silent.isEmpty()) {
                 uniformProbeFails = 0
                 log(c, "probe: all ${regd.size} answered on their own inbound — receiving fine")
-            } else if (silent.size == regd.size && PushEvidence.lastRealPushMs != 0L &&
+            } else if (silent.size == regd.size && holdsPushToken() && PushEvidence.lastRealPushMs != 0L &&
                 t - PushEvidence.lastRealPushMs <= uniformPushAliveWindow(c)) {
+                // holdsPushToken (2026-12-06): a push proves the receive path only for a process
+                // that holds the token the push was sent to. A process that never got one (its
+                // first request failed) still SEES the pushes of its predecessor's registration,
+                // but the daemon is not in push mode and cannot use them: on that night all four
+                // accounts sat deaf while this branch acquitted them minute after minute.
                 // A push landed recently enough that the shared proxy→app leg is demonstrably
                 // delivering, so a UNIFORM accusation ("every account is deaf") cannot be true — the
                 // presence re-arm simply cannot answer in proxy mode (trackBuddy only listens on

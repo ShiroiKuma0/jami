@@ -1075,12 +1075,14 @@ class AccountService(
      * but has no channel to us (blue dot): the dot then shows within seconds whether the contact's
      * devices answer. A sleeping phone is woken by it, so at most once a minute per contact.
      */
-    fun dialPeer(accountId: String, peerUri: String) {
+    fun dialPeer(accountId: String, peerUri: String, force: Boolean = false) {
         if (peerUri.isEmpty()) return
         val key = "$accountId:$peerUri"
         val now = System.currentTimeMillis()
         val last = peerDialledAt[key]
-        if (last != null && now - last < PEER_DIAL_MIN_INTERVAL_MS) return
+        // [force]: the watchdog's paced retry and its dial after a network change keep their own
+        // pace; the interval is for the on-screen dial, which fires on every blue dot.
+        if (!force && last != null && now - last < PEER_DIAL_MIN_INTERVAL_MS) return
         peerDialledAt[key] = now
         mExecutor.execute {
             try {

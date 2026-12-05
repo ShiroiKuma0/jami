@@ -413,6 +413,7 @@ class DRingService : Service() {
             // egress here rather than on a timer. Advisory only — it feeds the monitor's Transport
             // row and notifies on a transition into hostility; it never switches DHT mode.
             cx.ring.utils.ConnectionWatchdog.onNetworkChanged(this)
+            cx.ring.utils.ConnectionWatchdog.dialAfterNetworkChange(this, mAccountService)
         }
     }
 

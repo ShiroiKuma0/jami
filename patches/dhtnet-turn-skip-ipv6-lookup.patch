@@ -1,0 +1,46 @@
+diff -ruN a/src/turn/turn_cache.cpp b/src/turn/turn_cache.cpp
+--- a/src/turn/turn_cache.cpp	2026-12-05 16:35:38.755359261 +0100
++++ b/src/turn/turn_cache.cpp	2026-12-05 16:35:38.768848303 +0100
+@@ -22,6 +22,33 @@
+ #include <opendht/logger.h>
+ #include <fstream>
+ 
++// SK-TURNV6: on a network without IPv6 the AAAA question for the TURN server gets no answer —
++// a wasted query at every refresh of every account, and a failed look-up in the eyes of the
++// phone's own judgement of the network. Ask only when an IPv6 destination can be routed at all.
++// connect() on a datagram socket sends nothing; it only consults the routing table.
++#ifndef _WIN32
++#include <sys/socket.h>
++#include <netinet/in.h>
++#include <arpa/inet.h>
++#include <unistd.h>
++static bool
++skHasIpv6Route()
++{
++    int fd = ::socket(AF_INET6, SOCK_DGRAM, 0);
++    if (fd < 0)
++        return false;
++    sockaddr_in6 sa {};
++    sa.sin6_family = AF_INET6;
++    sa.sin6_port = htons(53);
++    ::inet_pton(AF_INET6, "2001:4860:4860::8888", &sa.sin6_addr);
++    bool ok = ::connect(fd, reinterpret_cast<const sockaddr*>(&sa), sizeof(sa)) == 0;
++    ::close(fd);
++    return ok;
++}
++#else
++static bool skHasIpv6Route() { return true; }
++#endif
++
+ namespace dhtnet {
+ 
+ TurnCache::TurnCache(const std::string& accountId,
+@@ -154,7 +181,7 @@
+         // Update TURN
+         testV4 = IpAddr(std::move(turnV4));
+     }
+-    auto turnV6 = IpAddr {server, AF_INET6};
++    auto turnV6 = skHasIpv6Route() ? IpAddr {server, AF_INET6} : IpAddr {}; // SK-TURNV6
+     {
+         if (turnV6) {
+             // Cache value to avoid a delay when starting up Jami
