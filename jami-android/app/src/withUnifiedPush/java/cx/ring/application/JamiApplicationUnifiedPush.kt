@@ -125,6 +125,15 @@ class JamiApplicationUnifiedPush : JamiApplication() {
         }
     }
 
+    /** SK-TOKENRETRY: no token is held and the network has just changed — ask now instead of
+     *  waiting for the next step of the chain (which may be half an hour away). Never touches a
+     *  token that exists. */
+    override fun retryPushTokenIfMissing() {
+        if (backend() != UiPrefs.PUSH_FCM || fcmToken != null) return
+        tokenHandler.removeCallbacksAndMessages(null)
+        tokenHandler.postDelayed({ if (fcmToken == null) refetchFcmToken(0) }, 5_000L)
+    }
+
     /** One post-rotation re-fetch attempt; failures retry on [TOKEN_REFETCH_BACKOFF_MS]. */
     private fun refetchFcmToken(attempt: Int) {
         try {
@@ -209,8 +218,17 @@ class JamiApplicationUnifiedPush : JamiApplication() {
             FirebaseMessaging.getInstance().token.addOnSuccessListener { token: String? ->
                 Log.w(TAG, "FCM token acquired (${token?.take(12)}…)")
                 setFcmToken(token)
+                // An empty answer is a failure too: ask again.
+                if (token.isNullOrEmpty()) scheduleFcmRefetch(0, "empty token at start")
             }.addOnFailureListener { e ->
                 Log.w(TAG, "FCM token unavailable (microG missing / registration refused): ${e.message}")
+                // SK-TOKENRETRY (2026-12-06): this used to be the end of it — one request at the
+                // start, and a failure left the process without a token for its whole life. Two
+                // starts in a row fell into a one-second Wi-Fi drop; ten minutes later the watchdog
+                // reported NO_TOKEN, and a push no longer woke a sleeping account ("NO restore:
+                // token=false"). A failed first request now enters the same retry chain as a
+                // rotation (5 s, 30 s, 2 min, 10 min, then every 30 min).
+                scheduleFcmRefetch(0, e.message ?: "unknown")
             }
         } catch (e: Exception) {
             Log.e(TAG, "Firebase init failed", e)
