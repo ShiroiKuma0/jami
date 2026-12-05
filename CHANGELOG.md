@@ -7,6 +7,80 @@ listed is built on top of stock.
 
 ---
 
+## `20261106-01+2026-11-18.16-14.g0fc04d09+058` — 2026-12-05
+
+Built on upstream 20261106-01 at `0fc04d099`, the same base as `+051`. Builds `+052` to `+058`
+are one line of work, done on a hotel network abroad; `+052` to `+057` were not released.
+
+### 🌐 An account leaves a DHT proxy that does not serve it
+
+Two of four accounts were offline for hours: both had drawn `dhtproxy1.jami.net`, which answered
+every port with a reset to that network's address while it served everybody else, and the daemon
+keeps the proxy it drew for 14 days through every re-registration. The only way out was switching
+the proxy off and on by hand.
+
+- **A proxy guard** probes the proxy of an account that is not registered. Two failures 20 seconds
+  apart (refused, reset, timed out, name not resolved, HTTP 5xx), or three minutes unregistered on
+  a proxy that answers, and the account moves to another host that has just answered a probe.
+- **A failed host is avoided on the current network only** — the marks go at every network change
+  and after two hours. When no proxy answers, nothing is switched and the guard backs off from one
+  minute to thirty. At most three switches per account in fifteen minutes.
+- **The watchdog's verified wedge** (registered, delivering nothing) moves the account to another
+  host as well; the proxy off/on cycle is only its fallback.
+- **The dashboard names each account's proxy**, its last result and the last switch; every switch
+  is a line in the history with its reason.
+- **A `dns:` line in the history** records the name servers the app is handed and how Jami's names
+  resolve, at each network change and hourly.
+- Daemon patch `jami-proxy-switch.patch`: `libjami::switchProxyServer`.
+
+### 📨 An undelivered message is asked for again
+
+A message sat 47 minutes without one dial, and a file to another phone waited four minutes although
+that phone answered in two seconds.
+
+- **A message that waits undelivered** has its recipient's devices asked the moment it is found
+  stuck, then after 2, 5 and 10 minutes, then every 15. Each request is also the push that wakes a
+  sleeping phone.
+- **A few seconds after a network change** the devices of every recipient of an undelivered message
+  are asked at once, whatever the message's age.
+- **A red dot caused only by the stuck message** no longer switches off the dial made when the
+  conversation is on screen.
+- **The dashboard line** says when the devices were last asked and when they will be asked next,
+  in place of “opening a channel”.
+- The wedge detector leaves a stuck message alone for 90 seconds after a request for it; it used to
+  “recover” the account seconds after the channel had opened.
+
+### 📶 A second without Wi-Fi no longer costs the registration or the push token
+
+- **The “startup stall” check applies to a start only** — the first ten minutes of a process and a
+  state that has itself stood for a minute. It had re-registered all four accounts three seconds
+  after the Wi-Fi was left and rejoined. Neither it nor the all-offline rescue acts within a minute
+  of a network change.
+- **A “network down” verdict needs two failed checks** eight seconds apart; one check that fell
+  into the second of a drop had re-registered two accounts.
+- **The first request for the push token is retried** (after 5 s, 30 s, 2 min, 10 min, then every
+  30 min), and a network change asks again at once when no token is held. A start that fell into a
+  Wi-Fi drop used to leave the process without a token for its whole life: a push woke no sleeping
+  account.
+- **While no token is held, a push is no proof that receiving works**, and no account is put to
+  sleep in the background. All accounts had sat deaf, every contact red, while that proof stood the
+  watchdog down.
+
+### 🔎 Fewer look-ups
+
+- **The watchdog's network check asks for one IPv4 address** of the TURN server and keeps it for
+  30 minutes. It made three look-ups per check, each with an IPv6 question that an IPv4-only
+  network never answers; Huawei's Wi-Fi watcher counts every such question against the app.
+- Daemon-contrib patch `dhtnet-turn-skip-ipv6-lookup.patch`: the TURN cache asks for the server's
+  IPv6 address only when IPv6 can be routed at all.
+
+### 🕒 Times in the history follow the phone's time zone
+
+- **No date formatter is kept between uses.** After a journey the history carried the old and the
+  new time zone side by side, and its day ran a day ahead of its time. Seven places fixed.
+
+---
+
 ## `20261106-01+2026-11-18.16-14.g0fc04d09+051` — 2026-12-03
 
 Built on upstream 20261106-01 at `0fc04d099`, the same base as `+049`. Builds `+050` and `+051`
