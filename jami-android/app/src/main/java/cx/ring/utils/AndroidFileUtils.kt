@@ -253,7 +253,7 @@ object AndroidFileUtils {
 
     fun getTempShareDir(context: Context) = File(context.cacheDir, "tmp").apply { mkdir() }
 
-    private val dateFormat = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US)
+    private val dateFormat get() = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US)   // per use: follows a change of time zone
 
     @Throws(IOException::class)
     fun createImageFile(context: Context): File =

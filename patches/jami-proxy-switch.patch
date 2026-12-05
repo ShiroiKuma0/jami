@@ -1,0 +1,96 @@
+--- a/bin/jni/configurationmanager.i
++++ b/bin/jni/configurationmanager.i
+@@ -92,6 +92,7 @@
+ std::map<std::string, std::string> getProxyRxStats(const std::string& accountId);
+ void reannouncePresence(const std::string& accountId);
+ void dialPeer(const std::string& accountId, const std::string& peerUri);
++std::string switchProxyServer(const std::string& accountId, const std::string& proxy);
+ std::string addAccount(const std::map<std::string, std::string>& details, const std::string& accountId = "");
+ void removeAccount(const std::string& accountId);
+ void updateProfile(const std::string& accountId, const std::string& displayName, const std::string& avatar, const std::string& fileType, const std::string& botOwner, int32_t flag);
+--- a/src/client/configurationmanager.cpp
++++ b/src/client/configurationmanager.cpp
+@@ -750,6 +750,15 @@
+         acc->dialPeer(peerUri);
+ }
+ 
++// SK-PROXYSWITCH: replace the DHT proxy an account has drawn; returns the one it had.
++std::string
++switchProxyServer(const std::string& accountId, const std::string& proxy)
++{
++    if (const auto acc = jami::Manager::instance().getAccount<jami::JamiAccount>(accountId))
++        return acc->switchProxyServer(proxy);
++    return {};
++}
++
+ void
+ removeAccount(const std::string& accountId)
+ {
+--- a/src/jami/configurationmanager_interface.h
++++ b/src/jami/configurationmanager_interface.h
+@@ -69,6 +69,9 @@
+ // SK-DIALPEER
+ LIBJAMI_PUBLIC void dialPeer(const std::string& accountId, const std::string& peerUri);
+ 
++// SK-PROXYSWITCH
++LIBJAMI_PUBLIC std::string switchProxyServer(const std::string& accountId, const std::string& proxy);
++
+ LIBJAMI_PUBLIC bool provideAccountAuthentication(const std::string& accountId,
+                                                  const std::string& credentialsFromUser,
+                                                  const std::string& scheme);
+--- a/src/jamidht/jamiaccount.cpp
++++ b/src/jamidht/jamiaccount.cpp
+@@ -3426,6 +3426,41 @@
+     return proxyServerCached_;
+ }
+ 
++// SK-PROXYSWITCH: replace the DHT proxy this account has drawn from the list.
++//
++// An account draws one proxy at random, caches it for two weeks and keeps it through every
++// re-registration. When that one proxy refuses this network (measured 2026-12-05: one of five
++// answered every port with a TCP reset to a hotel's address while it served everybody else), the
++// account stays unregistered until the cache expires. The application, which can test the proxies
++// from the network it is on, names a working one here; an empty name clears the cache, so that the
++// next registration draws again. Only the cache changes: the caller re-registers the account.
++// Returns the proxy the account had.
++std::string
++JamiAccount::switchProxyServer(const std::string& proxy)
++{
++    std::lock_guard lock(configurationMutex_);
++    auto previous = proxyServerCached_;
++    if (not config().proxyEnabled)
++        return previous;
++    auto proxyCachePath = cachePath_ / "dhtproxy";
++    proxyServerCached_ = proxy;
++    if (proxy.empty()) {
++        std::error_code ec;
++        std::filesystem::remove(proxyCachePath, ec);
++    } else {
++        dhtnet::fileutils::check_dir(cachePath_, 0700);
++        std::ofstream file(proxyCachePath);
++        Json::Value node(Json::objectValue);
++        node[getProxyConfigKey()] = proxyServerCached_;
++        if (file.is_open())
++            file << node;
++        else
++            JAMI_WARNING("Unable to write into {}", proxyCachePath);
++    }
++    JAMI_WARNING("[Account {}] DHT proxy switched: {} -> {}", getAccountID(), previous, proxy.empty() ? "(draw again)" : proxy);
++    return previous;
++}
++
+ MatchRank
+ JamiAccount::matches(std::string_view userName, std::string_view server) const
+ {
+--- a/src/jamidht/jamiaccount.h
++++ b/src/jamidht/jamiaccount.h
+@@ -165,6 +165,9 @@
+     /* SK-DIALPEER: ask every device of this contact for the message channel; sends nothing. */
+     void dialPeer(const std::string& peerUri);
+ 
++    /* SK-PROXYSWITCH: replace the cached DHT proxy; takes effect at the next registration. */
++    std::string switchProxyServer(const std::string& proxy);
++
+     void setActiveCodecs(const std::vector<unsigned>& list) override;
+ 
+     /**

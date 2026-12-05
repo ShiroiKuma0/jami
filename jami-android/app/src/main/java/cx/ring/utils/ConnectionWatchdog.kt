@@ -202,7 +202,9 @@ object ConnectionWatchdog {
     @Volatile private var stormAmbiguousUntil = 0L         // an uncorroborated error storm tightens the deafness limit until this time
 
     private val handler = Handler(Looper.getMainLooper())
-    private val hms = SimpleDateFormat("HH:mm:ss", Locale.US)
+    // Made per use: a formatter kept for the life of the process keeps the time zone it was born
+    // in, and after a journey the history mixed two zones in one file (2026-12-05).
+    private val hms get() = SimpleDateFormat("HH:mm:ss", Locale.US)
     private val processStartMs = System.currentTimeMillis()   // cold-start reference for the tightened windows
     @Volatile private var firstHealthyMs = 0L                 // when this process first saw ≥1 account connected
     private const val STARTUP_FAST_WINDOW_MS = 10 * 60_000L   // early-life period with the halved stale window
@@ -230,6 +232,12 @@ object ConnectionWatchdog {
     private fun now() = System.currentTimeMillis()
     private fun stamp() = hms.format(Date())
     private fun log(c: Context, line: String) = UiPrefs.appendRecoveryLog(c, "${stamp()}  $line")
+
+    /** The proxy guard works on threads of its own; its lines join the history on ours. */
+    private fun guardLog(c: Context): (String) -> Unit {
+        val app = c.applicationContext
+        return { line -> handler.post { log(app, line) } }
+    }
 
     private fun isCharging(c: Context): Boolean =
         (c.getSystemService(Context.BATTERY_SERVICE) as? BatteryManager)?.isCharging == true
@@ -302,6 +310,10 @@ object ConnectionWatchdog {
         // false-wedge limit cycle all night (56 incidents, 2026-07-25).
         val proxyOnNow = accounts.getAccounts().any { it.isJami && it.isDhtProxyEnabled }
         InboundEvidence.pushMode = proxyOnNow && !noPushAdaptive
+        // An account that is not registered is invisible to everything below (it counts registered
+        // accounts only). The proxy guard looks at exactly those: is the proxy this account has
+        // drawn serving this network at all? See ProxyGuard.
+        runCatching { ProxyGuard.tick(c, accounts, guardLog(c)) }
         // Unattended per-hour data accounting (2026-07-26, CRL-landfill work). Piggy-backs on this
         // existing ~1-min tick — appends only when an hour has elapsed, so it costs one counter read
         // per tick and nothing else. Mode label from the ACTUAL daemon state plus the pref, since
@@ -477,6 +489,7 @@ object ConnectionWatchdog {
                 .filter { it.presence != Contact.PresenceStatus.CONNECTED &&
                     it.memberUri.removePrefix("jami:").removePrefix("ring:") !in sameDeviceUris }
                 .map { it.memberUri }.distinct()
+            redialStuck(c, accounts, acc, stuck, t)
             val (newly, restore) = PeerReachability.sync(acc.accountId, stuck)
             newly.forEach { uri ->
                 val wasAvailable = acc.getContactFromCache(uri).lastPresence == Contact.PresenceStatus.AVAILABLE
@@ -493,6 +506,44 @@ object ConnectionWatchdog {
             // A silent per-account failure here would look identical to "nothing stuck" — log it.
             log(c, "acct ${acc.accountId.take(6)}: stuck-peer scan FAILED (${e.javaClass.simpleName}: ${e.message})")
         } }
+    }
+
+    // ---- An undelivered message is retried (2026-12-05) -------------------------------------------
+    //
+    // A message to 娘 sat for 47 minutes without ONE dial: a proxy account does not redial by
+    // itself (the daemon's SK-REDIAL is for the full DHT, where no push wakes the peer), and the
+    // red dot painted above switched off the only other dial there was. A dial is a connection
+    // request on the DHT: the peer's proxy turns it into a push, so it is also what wakes a
+    // sleeping phone. So while a message waits, its recipient is asked again at a sane pace —
+    // after 2, 5, 10 minutes, then every 15 — whatever the dot says. Nothing is sent to the peer
+    // but the request; an account on the full DHT is left to the daemon.
+    private class Redial(val firstMs: Long) { var count = 0; var lastMs = 0L; var nextMs = 0L }
+    private val redials = java.util.concurrent.ConcurrentHashMap<String, Redial>()
+    private val REDIAL_STEPS_MS = longArrayOf(2 * 60_000L, 5 * 60_000L, 10 * 60_000L)
+    private const val REDIAL_STEADY_MS = 15 * 60_000L
+
+    private fun redialKey(accountId: String, uri: String) =
+        "$accountId:${uri.removePrefix("jami:").removePrefix("ring:")}"
+
+    /** (last dial, next dial) for a recipient a message is waiting for; null when none is paced. */
+    fun stuckRedial(accountId: String, uri: String): Pair<Long, Long>? =
+        redials[redialKey(accountId, uri)]?.let { it.lastMs to it.nextMs }
+
+    private fun redialStuck(c: Context, accounts: AccountService, acc: Account, stuck: List<String>, t: Long) {
+        val prefix = "${acc.accountId}:"
+        val want = stuck.map { redialKey(acc.accountId, it) }.toSet()
+        redials.keys.removeAll { it.startsWith(prefix) && it !in want }
+        if (!acc.isRegistered || !acc.isDhtProxyEnabled) return
+        for (uri in stuck) {
+            val raw = uri.removePrefix("jami:").removePrefix("ring:")
+            val r = redials.getOrPut(redialKey(acc.accountId, uri)) { Redial(t).apply { nextMs = t + REDIAL_STEPS_MS[0] } }
+            if (t < r.nextMs) continue
+            r.count++; r.lastMs = t
+            val gap = REDIAL_STEPS_MS.getOrNull(r.count) ?: REDIAL_STEADY_MS
+            r.nextMs = t + gap
+            accounts.dialPeer(acc.accountId, raw)
+            log(c, "acct ${acc.accountId.take(6)}: message to ${raw.take(8)}… still undelivered — asking its devices again (#${r.count}, next in ${gap / 60_000}m)")
+        }
     }
 
     /** Corroboration for an error storm: a message stuck to a peer the daemon still sees as reachable
@@ -718,8 +769,15 @@ object ConnectionWatchdog {
                                     // the CACHED proxy endpoint (proxyServerCached_ survives it) — the 41c041
                                     // 12-min hard wedge rode that forever. Cycle THIS account's proxy off→on
                                     // instead, which is the only thing that re-picks the endpoint.
-                                    log(c, "acct ${id.take(6)}: verified WEDGE again (strike ${st.strikes}) → proxy cycle for a FRESH endpoint; next +${WEDGE_RECOVER_BACKOFF_MS / 60_000}m")
-                                    accounts.recoverAccountFromWedge(id) { accounts.resubscribeAccountPresence(id) }
+                                    // Since 2026-12-05 the fresh endpoint is CHOSEN — another host that
+                                    // has just answered a probe — instead of re-drawn by a proxy off/on
+                                    // cycle; the cycle remains the fallback when no other host answers.
+                                    log(c, "acct ${id.take(6)}: verified WEDGE again (strike ${st.strikes}) → another proxy; next +${WEDGE_RECOVER_BACKOFF_MS / 60_000}m")
+                                    ProxyGuard.switchNow(c, accounts, id,
+                                        "registered but delivering nothing (verified wedge, strike ${st.strikes})", guardLog(c)) {
+                                        accounts.recoverAccountFromWedge(id) { accounts.resubscribeAccountPresence(id) }
+                                    }
+                                    handler.postDelayed({ accounts.resubscribeAccountPresence(id) }, 8_000L)
                                 } else {
                                     log(c, "acct ${id.take(6)}: verified WEDGE ($why) → re-register + resubscribe; next +${WEDGE_RECOVER_BACKOFF_MS / 60_000}m")
                                     accounts.forceReconnectAccount(id)
@@ -1015,6 +1073,8 @@ object ConnectionWatchdog {
      *  Costs one STUN datagram pair and one TCP connect, throttled — negligible, but not free, so it
      *  does not run on an unchanged network. */
     fun onNetworkChanged(c: Context) {
+        // Before the throttle below: a proxy avoided on the last network is eligible on this one.
+        runCatching { ProxyGuard.onNetworkChanged(c, guardLog(c)) }
         val t = now()
         if (t - lastTransportProbeMs < TRANSPORT_PROBE_THROTTLE_MS) return
         lastTransportProbeMs = t

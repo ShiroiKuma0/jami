@@ -26,7 +26,7 @@ import java.util.concurrent.Executors
 object PresenceLog {
     private const val MAX_BYTES = 2L * 1024 * 1024
     private val io = Executors.newSingleThreadExecutor { r -> Thread(r, "sk-presence-log").apply { isDaemon = true } }
-    private val stamp = SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.US)
+    private val stamp get() = SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.US)   // per use: follows a change of time zone
     @Volatile private var app: Context? = null
 
     /** Call once, after [DiagPrefs.init] and [DiagFiles.init]. */

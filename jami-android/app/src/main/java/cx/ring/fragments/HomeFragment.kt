@@ -1607,6 +1607,31 @@ class HomeFragment: BaseSupportFragment<HomePresenter, HomeView>(),
             // Disambiguate same-named accounts (e.g. two 白い熊): the id tail — which matches the tokens
             // in the history below (e.g. "41c041…") — plus the Jami address. (2026-07-23, 白い熊.)
             container.addView(text("id ${ac.accountId.take(8)} · ${ac.uri.removePrefix("jami:").take(18)}", grey, sizeSp = 11f, padL = 48))
+            // The DHT proxy this account sits on, what it last answered, and the last move to another
+            // one (2026-12-05: two accounts were offline on one proxy and nothing on screen named it).
+            cx.ring.utils.ProxyGuard.view(ac.accountId)?.let { pv ->
+                val k = pv.result.kind
+                val res = when (k) {
+                    cx.ring.utils.ProxyGuard.Kind.REGISTERED -> ctx.getString(R.string.conn_proxy_r_registered)
+                    cx.ring.utils.ProxyGuard.Kind.OK -> ctx.getString(R.string.conn_proxy_r_ok, pv.result.code)
+                    cx.ring.utils.ProxyGuard.Kind.REFUSED -> ctx.getString(R.string.conn_proxy_r_refused)
+                    cx.ring.utils.ProxyGuard.Kind.RESET -> ctx.getString(R.string.conn_proxy_r_reset)
+                    cx.ring.utils.ProxyGuard.Kind.TIMEOUT -> ctx.getString(R.string.conn_proxy_r_timeout)
+                    cx.ring.utils.ProxyGuard.Kind.DNS -> ctx.getString(R.string.conn_proxy_r_dns)
+                    cx.ring.utils.ProxyGuard.Kind.HTTP_ERROR -> ctx.getString(R.string.conn_proxy_r_http_error, pv.result.code)
+                    cx.ring.utils.ProxyGuard.Kind.OTHER -> ctx.getString(R.string.conn_proxy_r_other)
+                    cx.ring.utils.ProxyGuard.Kind.NONE -> ctx.getString(R.string.conn_proxy_r_none)
+                }
+                val failing = k != cx.ring.utils.ProxyGuard.Kind.REGISTERED && k != cx.ring.utils.ProxyGuard.Kind.OK &&
+                    k != cx.ring.utils.ProxyGuard.Kind.NONE
+                val age = cx.ring.utils.ConnectionHealth.ageLabel(ctx, (now - pv.resultAtMs).coerceAtLeast(0L))
+                container.addView(text(ctx.getString(R.string.conn_proxy_line, pv.proxy.ifEmpty { "—" }, res, age),
+                    if (failing) red else grey, sizeSp = 11f, padL = 48))
+                if (pv.lastSwitchAtMs != 0L && now - pv.lastSwitchAtMs < 24 * 3_600_000L)
+                    container.addView(text(ctx.getString(R.string.conn_proxy_switched,
+                        cx.ring.utils.ConnectionHealth.ageLabel(ctx, (now - pv.lastSwitchAtMs).coerceAtLeast(0L)), pv.lastSwitch),
+                        grey, sizeSp = 11f, padL = 48))
+            }
             // Stuck-message sub-rows — always shown (the problem the user must see). Each names the
             // recipient unambiguously, shows how long it's been stuck + what kind of message, and is
             // TAPPABLE → opens that conversation. COLOUR is the cause (白い熊, 2026-07-24): FAULT = red
@@ -1623,8 +1648,23 @@ class HomeFragment: BaseSupportFragment<HomePresenter, HomeView>(),
                 val head = if (fault)
                     ctx.getString(R.string.conn_msg_not_delivered, recipientLabel(sc.memberUri))
                 else ctx.getString(R.string.conn_msg_pending, recipientLabel(sc.memberUri))
-                val awayNote = if (!fault) " · " + (if (sc.presence == net.jami.model.Contact.PresenceStatus.AVAILABLE)
-                    ctx.getString(R.string.conn_peer_announced) else ctx.getString(R.string.conn_peer_away)) else ""
+                // What is TRUE about this message (2026-12-05: the line said "opening a channel" for 47
+                // minutes in which not one dial was made). A dial in the last 40 s is a channel being
+                // asked for; otherwise the message waits for the recipient's device, and the line says
+                // when its devices were last asked and when they will be asked again.
+                val rd = cx.ring.utils.ConnectionWatchdog.stuckRedial(ac.accountId, sc.memberUri)
+                val awayNote = if (!fault) " · " + (when {
+                    rd != null && rd.first != 0L && now - rd.first < 40_000L -> ctx.getString(R.string.conn_peer_dialling)
+                    sc.presence == net.jami.model.Contact.PresenceStatus.AVAILABLE -> ctx.getString(R.string.conn_peer_announced)
+                    else -> ctx.getString(R.string.conn_peer_away)
+                }) + (when {
+                    rd == null -> ""
+                    rd.first != 0L -> " · " + ctx.getString(R.string.conn_peer_redial,
+                        cx.ring.utils.ConnectionHealth.ageLabel(ctx, (now - rd.first).coerceAtLeast(0L)),
+                        cx.ring.utils.ConnectionHealth.ageLabel(ctx, (rd.second - now).coerceAtLeast(0L)))
+                    else -> " · " + ctx.getString(R.string.conn_peer_redial_first,
+                        cx.ring.utils.ConnectionHealth.ageLabel(ctx, (rd.second - now).coerceAtLeast(0L)))
+                }) else ""
                 container.addView(text("$head$awayNote\n   $age · $kind ▸", if (fault) faultCol else pendingCol, sizeSp = 13f, padL = 48, padT = 4).apply {
                     setOnClickListener {
                         mConnStatusDialog?.dismiss(); mConnStatusDialog = null

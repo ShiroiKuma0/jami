@@ -1092,6 +1092,30 @@ class AccountService(
     }
 
     /**
+     * Moves an account to another DHT proxy and registers it again (daemon patch SK-PROXYSWITCH).
+     *
+     * The daemon draws one proxy at random, keeps it for two weeks and returns to it at every
+     * re-registration; when that proxy refuses the network the phone is on, the account stays
+     * offline (2026-12-05: two of four accounts, on one proxy that reset every connection from a
+     * hotel's address). [proxy] is `host:port`; empty makes the daemon draw again from its list.
+     * Never touches an account that is switched off. [onDone] gets the proxy the account had.
+     */
+    fun switchProxyServer(accountId: String, proxy: String, onDone: ((String) -> Unit)? = null) {
+        mExecutor.execute {
+            val acc = mAccountList.firstOrNull { it.accountId == accountId && it.isJami }
+            if (acc == null || !acc.isEnabled) { onDone?.invoke(""); return@execute }
+            val previous = try {
+                JamiService.switchProxyServer(accountId, proxy) ?: ""
+            } catch (e: Throwable) {
+                Log.w(TAG, "switchProxyServer failed", e)
+                onDone?.invoke(""); return@execute
+            }
+            reconnectOne(acc)
+            onDone?.invoke(previous)
+        }
+    }
+
+    /**
      * Renew this account's presence announcement on the DHT now (daemon patch SK-REANNOUNCE).
      *
      * The daemon announces a device once and leaves the refreshing to the DHT's own timer, which

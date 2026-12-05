@@ -24,7 +24,7 @@ import java.util.Locale
 
 object DataMeter {
     private fun p(c: Context) = c.getSharedPreferences("shiroikuma_datameter", Context.MODE_PRIVATE)
-    private val fmt = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US)
+    private val fmt get() = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US)   // per use: follows a change of time zone
 
     fun isActive(c: Context): Boolean = p(c).getBoolean("active", false)
 
