@@ -91,7 +91,7 @@ object FullDhtKeepAlive {
             handler.postDelayed(this, RECHECK_MS)
         }
     }
-    private val stampFormat = SimpleDateFormat("HH:mm:ss", Locale.US)
+    private val stampFormat get() = SimpleDateFormat("HH:mm:ss", Locale.US)   // per use: follows a change of time zone
 
     private val powerReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {

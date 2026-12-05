@@ -425,6 +425,6 @@ class InlineAudioRecorder(
         private const val POLL_INTERVAL_MS = 80L
         private const val MIN_RECORD_MS = 800L
         private const val SAMPLE_RATE = 44100
-        private val dateFormat = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US)
+        private val dateFormat get() = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US)   // per use: follows a change of time zone
     }
 }

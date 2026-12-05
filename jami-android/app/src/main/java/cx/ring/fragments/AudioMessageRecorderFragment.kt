@@ -697,7 +697,7 @@ class AudioMessageRecorderFragment : BottomSheetDialogFragment() {
         private const val SAMPLE_RATE = 44100
         private const val DEFAULT_BUFFER_SIZE = 256 * 1024
         private const val AAC_FRAME_DURATION_US = 1024L * 1_000_000L / SAMPLE_RATE
-        private val dateFormat = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US)
+        private val dateFormat get() = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US)   // per use: follows a change of time zone
 
         /** Below this recorded length, discarding by tapping outside happens without confirmation. */
         private const val DISCARD_CONFIRM_THRESHOLD_MS = 3_000L

@@ -143,7 +143,12 @@ class ConversationPresenter @Inject constructor(
         mVisibilityDisposable.add(mPeerStatus
             .distinctUntilChanged()
             .debounce(2, TimeUnit.SECONDS)
-            .filter { it.first.isNotEmpty() && it.second == Contact.PresenceStatus.AVAILABLE }
+            // Blue, or red ONLY because a message to this contact is stuck: the watchdog paints
+            // that dot red itself, and a stuck message must not switch off the dial that could
+            // deliver it (2026-12-05: 47 minutes without one attempt).
+            .filter { p -> p.first.isNotEmpty() && (p.second == Contact.PresenceStatus.AVAILABLE ||
+                (p.second == Contact.PresenceStatus.OFFLINE && mConversation?.let {
+                    net.jami.utils.PeerReachability.isUnreachable(it.accountId, p.first) } == true)) }
             .firstElement()
             .subscribe({ p ->
                 mConversation?.let { accountService.dialPeer(it.accountId, p.first) }

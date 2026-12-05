@@ -751,6 +751,11 @@ r bash -c 'grep -q SK-CALLWAIT daemon/src/jamidht/jamiaccount.cpp || (cd daemon 
 # libjami::dialPeer(accountId, peerUri): ask every device of a contact for the message channel, sending nothing.
 # The app calls it for a blue contact whose conversation is on screen (ConversationPresenter.dialBluePeerOnce).
 r bash -c 'grep -q SK-DIALPEER daemon/src/client/configurationmanager.cpp || (cd daemon && patch -flp1) < patches/jami-dial-peer.patch'
+# move an account to another DHT proxy (SK-PROXYSWITCH, 2026-12-05; daemon's OWN source and bin/jni/configurationmanager.i,
+# so it MUST precede make-swig.sh). LAST of the daemon patches, AFTER jami-dial-peer (same five files). Adds
+# libjami::switchProxyServer(accountId, proxy): replaces the proxy the account drew and cached for two weeks; the
+# app re-registers. cx.ring.utils.ProxyGuard decides when — an account must never stay on a proxy that refuses it.
+r bash -c 'grep -q SK-PROXYSWITCH daemon/src/client/configurationmanager.cpp || (cd daemon && patch -flp1) < patches/jami-proxy-switch.patch'
 
 # CONTRIB SANITY GATE (2026-08-08) — MUST sit between the patch steps and the build.
 #
