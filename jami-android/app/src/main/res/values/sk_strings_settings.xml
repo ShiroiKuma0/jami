@@ -23,6 +23,7 @@
     <string name="sk_set_el_conv_title">Conversation title</string>
     <string name="sk_set_el_sent">Sent message</string>
     <string name="sk_set_el_received">Received message</string>
+    <string name="sk_set_el_quote">Quoted message above a reply</string>
     <string name="sk_set_el_msg_time">Message timestamp</string>
     <string name="sk_set_el_link_card">Link-preview card</string>
     <string name="sk_set_el_file">File message</string>

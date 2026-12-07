@@ -85,6 +85,7 @@ class FontsSettingsFragment : Fragment() {
             Element(getString(R.string.sk_set_el_conv_title), FontPrefs.CONV_TITLE, listOf(ColorRole(getString(R.string.sk_set_c_color), ColorPrefs.CONV_TITLE))),
             Element(getString(R.string.sk_set_el_sent), FontPrefs.CHAT_TEXT, listOf(ColorRole(getString(R.string.sk_set_c_text), ColorPrefs.MSG_SENT), ColorRole(getString(R.string.sk_set_c_bubble_fill), ColorPrefs.MSG_SENT_FILL), ColorRole(getString(R.string.sk_set_c_bubble_border), ColorPrefs.MSG_SENT_BORDER))),
             Element(getString(R.string.sk_set_el_received), null, listOf(ColorRole(getString(R.string.sk_set_c_text), ColorPrefs.MSG_RECEIVED), ColorRole(getString(R.string.sk_set_c_bubble_fill), ColorPrefs.MSG_RECEIVED_FILL), ColorRole(getString(R.string.sk_set_c_bubble_border), ColorPrefs.MSG_RECEIVED_BORDER))),
+            Element(getString(R.string.sk_set_el_quote), null, listOf(ColorRole(getString(R.string.sk_set_c_text), ColorPrefs.QUOTE_TEXT), ColorRole(getString(R.string.sk_set_c_fill), ColorPrefs.QUOTE_FILL), ColorRole(getString(R.string.sk_set_c_border), ColorPrefs.QUOTE_BORDER))),
             Element(getString(R.string.sk_set_el_msg_time), FontPrefs.MSG_TIME, listOf(ColorRole(getString(R.string.sk_set_c_color), ColorPrefs.MSG_TIME))),
             Element(getString(R.string.sk_set_el_link_card), null, listOf(
                 ColorRole(getString(R.string.sk_set_c_title), ColorPrefs.LINK_TITLE),

@@ -49,47 +49,55 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
         android:id="@+id/reply_bubble"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_gravity="end"
-        android:layout_marginStart="70dp"
         android:layout_marginEnd="@dimen/conversation_me_margin_end"
-        android:background="@drawable/textmsg_bg_out"
-        android:backgroundTint="@color/conversation_secondary_background"
-        android:padding="5dp"
-        android:visibility="gone"
         app:layout_constrainedWidth="true"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintHorizontal_bias="1"
-        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintStart_toStartOf="@id/left_guideline"
         app:layout_constraintTop_toBottomOf="@id/message_time_permanent"
+        android:orientation="horizontal"
+        android:paddingStart="8dp"
+        android:paddingTop="6dp"
+        android:paddingEnd="12dp"
+        android:paddingBottom="13dp"
+        android:visibility="gone"
         tools:visibility="visible">
 
-        <TextView
-            android:id="@+id/reply_name"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_gravity="center_vertical"
-            android:background="@drawable/reply_contact_msg_bg"
-            android:backgroundTint="@color/conversation_reply_background"
-            android:drawablePadding="5dp"
-            android:ellipsize="end"
-            android:maxLines="1"
-            android:padding="5dp"
-            android:textColor="@color/sk_role_on_accent"
-            android:textSize="@dimen/message_display_name_textsize"
-            app:drawableStartCompat="@drawable/reply_contact_avatar_12px"
-            tools:text="Jean-Pascal" />
+        <View
+            android:id="@+id/sk_quote_bar"
+            android:layout_width="4dp"
+            android:layout_height="match_parent"
+            android:layout_marginEnd="8dp" />
 
-        <TextView
-            android:id="@+id/reply_text"
+        <LinearLayout
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:ellipsize="end"
-            android:focusable="true"
-            android:maxLines="1"
-            android:padding="5dp"
-            android:textSize="@dimen/conversation_text_size_small"
-            android:theme="@style/IncomingTextMessage"
-            tools:text="Lorem ipsum" />
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/reply_name"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:drawablePadding="6dp"
+                android:ellipsize="end"
+                android:gravity="center_vertical"
+                android:maxLines="1"
+                android:textSize="@dimen/message_display_name_textsize"
+                android:textStyle="bold"
+                tools:text="Jean-Pascal" />
+
+            <TextView
+                android:id="@+id/reply_text"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:ellipsize="end"
+                android:focusable="true"
+                android:maxLines="2"
+                android:textSize="@dimen/conversation_text_size_small"
+                tools:text="Lorem ipsum" />
+
+        </LinearLayout>
 
     </LinearLayout>
 
@@ -151,5 +159,16 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
         app:layout_constraintTop_toBottomOf="@id/message_content"
         tools:text="👍 😍 3"
         tools:visibility="visible" />
+
+    <!-- shiroikuma: my own avatar, centred on the bubble's end border (start and end both anchored there). -->
+    <cx.ring.views.AvatarView
+        android:id="@+id/sk_my_photo"
+        android:layout_width="@dimen/conversation_avatar_size"
+        android:layout_height="@dimen/conversation_avatar_size"
+        android:layout_marginTop="4dp"
+        android:visibility="gone"
+        app:layout_constraintEnd_toEndOf="@id/message_content"
+        app:layout_constraintStart_toEndOf="@id/message_content"
+        app:layout_constraintTop_toTopOf="@id/message_content" />
 
 </androidx.constraintlayout.widget.ConstraintLayout>

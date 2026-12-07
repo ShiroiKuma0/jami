@@ -28,6 +28,9 @@ object ColorPrefs {
     const val SETTINGS_NOTE = "settings_note"   // explanatory text + item rule under a settings row (dim gold)
     const val PRESENCE_CONNECTED = "presence_connected"
     const val PRESENCE_AVAILABLE = "presence_available"
+    const val QUOTE_TEXT = "quote_text"       // the quoted message above a reply: name and text
+    const val QUOTE_FILL = "quote_fill"
+    const val QUOTE_BORDER = "quote_border"   // frame and the bar at its left
     const val MSG_SENT_FILL = "msg_sent_fill"
     const val MSG_SENT_BORDER = "msg_sent_border"
     const val MSG_RECEIVED_FILL = "msg_received_fill"
@@ -93,7 +96,7 @@ object ColorPrefs {
     fun defaultColor(c: Context, role: String): Int = when (role) {
         LIST_DATE, MSG_TIME, LINK_DOMAIN -> ContextCompat.getColor(c, R.color.textColorSecondary)
         PRESENCE_AVAILABLE -> 0xFF0000FF.toInt()   // blue (#0000FF) — announced on the DHT, no live pipe yet
-        MSG_SENT_FILL, MSG_RECEIVED_FILL, LINK_CARD_FILL, FILE_CARD_FILL, BADGE_FILL, FLASH_FILL, INFO_PILL_FILL, CALL_FILL, MENU_FILL, SHORTCUT_FILL, INVITE_FILL, REQUEST_FILL -> BLACK
+        QUOTE_FILL, MSG_SENT_FILL, MSG_RECEIVED_FILL, LINK_CARD_FILL, FILE_CARD_FILL, BADGE_FILL, FLASH_FILL, INFO_PILL_FILL, CALL_FILL, MENU_FILL, SHORTCUT_FILL, INVITE_FILL, REQUEST_FILL -> BLACK
         CALL_TEXT, CALL_BORDER -> GREEN   // call-event pill: black fill, green text + border (settable)
         SETTINGS_NOTE -> 0xFFC8C800.toInt()   // dim gold — explanatory text, a step below the yellow labels
         INFO_HEADING -> 0xFFFFFFFF.toInt()   // help-page section headings — white (readable on black; #0000FF was not)
