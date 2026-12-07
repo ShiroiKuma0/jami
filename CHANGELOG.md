@@ -7,6 +7,38 @@ listed is built on top of stock.
 
 ---
 
+## `20261106-01+2026-11-18.16-14.g0fc04d09+062` — 2026-12-07
+
+Built on upstream 20261106-01 at `0fc04d099`, the same base as `+058`. Builds `+059` to `+062`
+are one line of work on the conversation screen; `+059` to `+061` were not released.
+
+### 💬 A reply shows what it answers
+
+The quote above a reply was a filled box in the bubble's own colour — yellow text on a lime
+fill, unreadable — and a reply of one's own showed a single unboxed line.
+
+- **An outlined box on both sides**, never filled: a thick bar at the left, the original sender's
+  name in bold, two lines of the quoted text.
+- **A tiny avatar of the original sender** stands before a contact's name, and after 「自分」 when
+  the quoted message is one's own.
+- **The quote has the same width limit as the reply under it**, so their edges line up.
+- **A tap scrolls to the original and flashes its frame.**
+- **Three colour roles** — text, fill, border — under Settings → “Quoted message above a reply”.
+  English, Japanese and Czech.
+
+### 👤 Whose message it is, at a glance
+
+Outlined bubbles on the left and on the right were hard to tell apart.
+
+- **Every message carries its sender's avatar on its outer side border**: a contact's on the left
+  border, one's own on the right, a quarter of the way from the top to the middle of the message.
+- **On every kind of message**: text, documents, pictures, voice messages, videos and call
+  entries. On a one-line call entry the avatar sits in the middle.
+- **The status of a message moved beside its time** — sending, sent, and the avatars of those
+  who have read it — where the border avatar now stands.
+
+---
+
 ## `20261106-01+2026-11-18.16-14.g0fc04d09+058` — 2026-12-05
 
 Built on upstream 20261106-01 at `0fc04d099`, the same base as `+051`. Builds `+052` to `+058`
