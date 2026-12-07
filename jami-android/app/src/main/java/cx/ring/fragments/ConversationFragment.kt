@@ -793,6 +793,18 @@ class ConversationFragment : BaseSupportFragment<ConversationPresenter, Conversa
         }
     }
 
+    /** shiroikuma: flash the frame of [messageId] once it is on screen (a quote was tapped). */
+    fun skFlashMessage(messageId: String, retry: Boolean = true) {
+        val list = binding?.histList ?: return
+        list.postDelayed({
+            val adapter = visibleAdapter ?: return@postDelayed
+            val position = adapter.getMessagePosition(messageId)
+            val row = if (position < 0) null else list.layoutManager?.findViewByPosition(position)
+            if (row != null) adapter.skFlash(row)
+            else if (retry) skFlashMessage(messageId, false)
+        }, if (retry) 300 else 900)
+    }
+
     override fun scrollToMessage(messageId: String, highlight: Boolean) {
         val histList = binding?.histList ?: return
         if (threadState.enabled) {

@@ -727,6 +727,10 @@ class ConversationAdapter(
         interaction: Interaction
     ) {
         conversationViewHolder.mReplyBubble?.isVisible = false
+        // shiroikuma: the quote and its reply are made equally wide below; a recycled row starts free.
+        conversationViewHolder.mReplyBubble?.minimumWidth = 0
+        conversationViewHolder.mMessageBubble?.minimumWidth = 0
+        conversationViewHolder.mReplyBubble?.setTag(R.id.reply_bubble, interaction.messageId)
         if (!showsReplyPreview(interaction.replyToId, threadRootId)) return
         val context = conversationViewHolder.itemView.context
         val conversation = interaction.conversation
@@ -756,33 +760,48 @@ class ConversationAdapter(
                             if (i.first.isIncoming) i.second.displayName
                             else res.getString(R.string.conversation_reply_you)
 
-                        // Apply the correct color depending if message is incoming or not.
-                        val textColor:Int
-                        if (i.first.isIncoming){
-                            textColor = context.getColor(R.color.colorOnSurface)
-                            replyBubble.background.setTint(
-                                context.getColor(R.color.conversation_secondary_background)
-                            )
+                        // shiroikuma: the quote is an outlined box with a bar at its left, never
+                        // filled, in both directions; its colours are roles of their own.
+                        val dens = context.resources.displayMetrics.density
+                        val qText = cx.ring.utils.ColorPrefs.getColor(context, cx.ring.utils.ColorPrefs.QUOTE_TEXT)
+                        val qFill = cx.ring.utils.ColorPrefs.getColor(context, cx.ring.utils.ColorPrefs.QUOTE_FILL)
+                        val qBorder = cx.ring.utils.ColorPrefs.getColor(context, cx.ring.utils.ColorPrefs.QUOTE_BORDER)
+                        replyBubble.backgroundTintList = null
+                        replyBubble.background = GradientDrawable().apply {
+                            setColor(qFill)
+                            setStroke(Math.round(1.25f * dens).coerceAtLeast(1), qBorder)
+                            cornerRadius = 14f * dens
                         }
-                        else {
-                            textColor = context.getColor(R.color.text_color_primary_dark)
-                            replyBubble.background.setTint(convColor)
-                        }
-                        conversationViewHolder.mReplyTxt?.setTextColor(textColor)
-                        conversationViewHolder.mReplyName?.setTextColor(textColor)
+                        replyBubble.findViewById<View>(R.id.sk_quote_bar)?.background =
+                            GradientDrawable().apply { setColor(qBorder); cornerRadius = 2f * dens }
+                        conversationViewHolder.mReplyName?.setTextColor(qText)
+                        conversationViewHolder.mReplyTxt?.setTextColor(
+                            ColorUtils.setAlphaComponent(qText, android.graphics.Color.alpha(qText) * 4 / 5))
 
-                        // Load avatar drawable from contact.
+                        // The quoted sender's small avatar: before a contact's name, after “You”.
                         val avatarSize = context.resources
                             .getDimensionPixelSize(R.dimen.conversation_avatar_size_small)
                         val smallAvatarDrawable = AvatarDrawable.Builder()
                             .withContact(i.second)
                             .withCircleCrop(true)
+                            .withPresence(false)
                             .build(context)
                             .setInSize(avatarSize)
-                        // Update the view.
-                        conversationViewHolder.mReplyName!!.setCompoundDrawablesWithIntrinsicBounds(
-                            smallAvatarDrawable, null, null, null
+                        conversationViewHolder.mReplyName!!.setCompoundDrawablesRelativeWithIntrinsicBounds(
+                            if (i.first.isIncoming) smallAvatarDrawable else null, null,
+                            if (i.first.isIncoming) null else smallAvatarDrawable, null
                         )
+
+                        // The quote and the reply under it get the same width, so they read as one.
+                        val bubbleOfReply = conversationViewHolder.mMessageBubble
+                        val boundId = interaction.messageId
+                        replyBubble.post {
+                            if (bubbleOfReply == null || !replyBubble.isVisible ||
+                                replyBubble.getTag(R.id.reply_bubble) != boundId) return@post
+                            val w = max(replyBubble.width, bubbleOfReply.width)
+                            if (replyBubble.width < w) replyBubble.minimumWidth = w
+                            if (bubbleOfReply.width < w) bubbleOfReply.minimumWidth = w
+                        }
 
                         replyBubble.isVisible = true
                         conversationViewHolder.mReplyTxt!!.isVisible = true
@@ -796,6 +815,7 @@ class ConversationAdapter(
                                     if (isThreadProjection)
                                         conversationFragment.revealThreadMessage(id)
                                     else presenter.scrollToMessage(id)
+                                    conversationFragment.skFlashMessage(id)
                                 }
                             }
                         }
@@ -1586,6 +1606,17 @@ class ConversationAdapter(
         configureTimestamp(viewHolder, file, isDateShown)
         configureSender(viewHolder, interaction, position, msgSequenceType)
         val type = viewHolder.type.transferType
+        // shiroikuma: documents and pictures carry the sender's avatar and their status like text.
+        when (type) {
+            MessageType.TransferType.IMAGE -> viewHolder.mImage
+            MessageType.TransferType.FILE -> viewHolder.mFileInfoLayout
+            MessageType.TransferType.AUDIO -> viewHolder.mAudioInfoLayout
+            MessageType.TransferType.VIDEO -> viewHolder.mLayout
+            else -> null
+        }?.let { anchor ->
+            skBorderAvatar(viewHolder, interaction, anchor)
+            skStatusInTime(viewHolder, viewHolder.mFileTime)
+        }
         val longPressView = when (type) {
             MessageType.TransferType.IMAGE -> viewHolder.mImage
             MessageType.TransferType.VIDEO -> viewHolder.video
@@ -1826,26 +1857,12 @@ class ConversationAdapter(
             messageBubble.background = null
         else {
             // Manage layout for standard message. Index refers to msgBGLayouts array.
-            val resIndex = if (isReplying && !isDeleted) {
-                // Reply message incoming, first or single.
-                if (isIncoming)
-                    if (messageSequenceType == SequenceType.FIRST) 11 else 10
-                // Reply message outgoing, first or single
-                else if (messageSequenceType == SequenceType.FIRST) 9 else 8
-            } else {
-                // Standard message, incoming or outgoing and first, single or last.
-                messageSequenceType.ordinal + (if (isIncoming) 1 else 0) * 4
-            }
+            // shiroikuma: a reply uses the ordinary bubble. Upstream's reply shapes are layer lists
+            // with a second outline behind them, made to cut into a filled quote; ours is outlined.
+            val resIndex = messageSequenceType.ordinal + (if (isIncoming) 1 else 0) * 4
 
             messageBubble.background = ContextCompat.getDrawable(context, msgBGLayouts[resIndex])
-
-            if (isReplying && convColor != 0 && !isDeleted && !isIncoming) {
-                // Drawable is a layer list. Only need to change the color of the main bubble.
-                (messageBubble.background as LayerDrawable).apply {
-                    (findDrawableByLayerId(R.id.main_bubble) as GradientDrawable)
-                        .setColor(convColor)
-                }
-            } else if (convColor != 0 && !isIncoming) messageBubble.setBubbleColor(convColor)
+            if (convColor != 0 && !isIncoming) messageBubble.setBubbleColor(convColor)
             applyBubbleColors(messageBubble, isIncoming)
         }
     }
@@ -1864,6 +1881,7 @@ class ConversationAdapter(
         }
         shape?.apply { setColor(fill); setStroke(w, border) }
         if (bg != null) messageBubble.background = bg
+        messageBubble.setTag(R.id.message_content, border)
     }
 
     /** shiroikuma: recolour a card/badge shape (fill + 2dp border) from ColorPrefs. */
@@ -1970,6 +1988,14 @@ class ConversationAdapter(
         }
 
         messageBubble.setBubbleColor(null)
+        // shiroikuma: the status of a text message (sending, sent, read by) is shown after the time
+        // inside the bubble; the side of the bubble belongs to the sender's avatar.
+        messageBubble.setStatusDrawable(null, 0)
+        viewHolder.mStatusIcon?.mirror = { state, seenBy ->
+            val size = cx.ring.utils.FontUtil.statusIconSizePx(context)
+            val d = skStatusDrawable(context, state, seenBy)
+            messageBubble.setStatusDrawable(d, size)
+        }
         // Manage the update of the timestamp
         configureTimestamp(viewHolder, interaction, isDateShown)
 
@@ -2072,6 +2098,7 @@ class ConversationAdapter(
         }
 
         configureSender(viewHolder, interaction, position, msgSequenceType)
+        skBorderAvatar(viewHolder, interaction, messageBubble)
 
         // Manage deleted message.
         if (isDeleted) {
@@ -2239,6 +2266,129 @@ class ConversationAdapter(
         }
     }
 
+    /** shiroikuma: sender avatars by contact, shared by the rows (all of one size). */
+    private val skAvatars = HashMap<String, AvatarDrawable>()
+
+    /**
+     * shiroikuma (白い熊, 2026-12-07): every message — text bubble, document card, picture —
+     * carries its sender's avatar on its outer side border: a contact's on the left border, mine
+     * on the right. That tells the two sides apart at a glance without filling anything.
+     * The avatar stands a quarter of the way from the top of [anchor] to its middle (白い熊 chose
+     * this from five positions). Everything is set here, per bind; the layouts keep their
+     * constraints, and my own avatar view is created where a layout has none.
+     */
+    private fun skBorderAvatar(viewHolder: ConversationViewHolder, interaction: Interaction, anchor: View) {
+        val account = interaction.account ?: return
+        val contact = interaction.contact ?: return
+        val dens = res.displayMetrics.density
+        val size = res.getDimensionPixelSize(R.dimen.conversation_avatar_size)
+        val half = size / 2
+        val topGap = (4 * dens).toInt()
+        val inset = half + (2 * dens).toInt()
+        // A picture or a video has no frame to keep clear of; everything else moves its content in.
+        val insets = anchor !is android.widget.ImageView && anchor !is androidx.cardview.widget.CardView
+        // The layout's own start and end padding, read once per row.
+        val base = anchor.getTag(R.id.sk_quote_bar) as? IntArray
+            ?: intArrayOf(anchor.paddingStart, anchor.paddingEnd).also { anchor.setTag(R.id.sk_quote_bar, it) }
+        val view: cx.ring.views.AvatarView
+        if (interaction.isIncoming) {
+            view = viewHolder.mAvatar ?: return
+            val lp = view.layoutParams as? androidx.constraintlayout.widget.ConstraintLayout.LayoutParams ?: return
+            lp.bottomToBottom = androidx.constraintlayout.widget.ConstraintLayout.LayoutParams.UNSET
+            lp.topToTop = anchor.id
+            lp.topMargin = topGap
+            lp.marginStart = topGap
+            view.layoutParams = lp
+            // The message starts at the avatar's centre.
+            anchor.updateLayoutParams<MarginLayoutParams> { marginStart = -half }
+            if (insets)
+                anchor.setPaddingRelative(base[0] + inset, anchor.paddingTop, base[1], anchor.paddingBottom)
+        } else {
+            val parent = anchor.parent as? androidx.constraintlayout.widget.ConstraintLayout ?: return
+            view = parent.findViewById(R.id.sk_my_photo)
+                ?: cx.ring.views.AvatarView(anchor.context).also { v ->
+                    v.id = R.id.sk_my_photo
+                    // Start and end both on the message's end edge: centred on its border.
+                    parent.addView(v, androidx.constraintlayout.widget.ConstraintLayout.LayoutParams(size, size).apply {
+                        topToTop = anchor.id
+                        startToEnd = anchor.id
+                        endToEnd = anchor.id
+                        topMargin = topGap
+                    })
+                }
+            if (insets)
+                anchor.setPaddingRelative(base[0], anchor.paddingTop, base[1] + inset, anchor.paddingBottom)
+        }
+        view.clearAnimation()
+        view.alpha = 1f
+        view.translationZ = 2 * dens   // above the card or picture, whatever the order in the layout
+        view.visibility = View.VISIBLE
+        // A quarter of the way from the top position to the middle of the message; on a message
+        // lower than the avatar (a call entry), exactly in its middle.
+        val place = {
+            // Before the first layout the height is 0: stay at the top position, do not jump up.
+            val toMiddle = if (anchor.height <= 0) 0f else anchor.height / 2f - topGap - half
+            view.translationY = if (toMiddle < 0f) toMiddle else 0.25f * toMiddle
+        }
+        place()
+        if (anchor.getTag(R.id.sk_my_photo) == null) {
+            anchor.setTag(R.id.sk_my_photo, true)
+            anchor.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> place() }
+        }
+        val key = contact.primaryNumber
+        view.setAvatar(skAvatars[key])
+        viewHolder.compositeDisposable.add(
+            presenter.contactService
+                .observeContact(account, contact, false)
+                .observeOn(DeviceUtils.uiScheduler)
+                .subscribe({ vm ->
+                    val a = skAvatars[key]?.also { it.update(vm) }
+                        ?: AvatarDrawable.Builder().withContact(vm).withCircleCrop(true)
+                            .withPresence(false).build(view.context).also { skAvatars[key] = it }
+                    view.setAvatar(a)
+                    view.invalidate()
+                }) { e -> Log.e(TAG, "Can't load the sender's avatar", e) })
+    }
+
+    /** shiroikuma: the drawable that stands for a message's status after its time. */
+    private fun skStatusDrawable(context: Context, state: MessageStatusView.IconState, seenBy: Collection<net.jami.model.ContactViewModel>): Drawable? = when (state) {
+        MessageStatusView.IconState.NONE -> null
+        MessageStatusView.IconState.SENDING -> ContextCompat.getDrawable(context, R.drawable.sent)?.mutate()
+            ?.apply { setTint(cx.ring.utils.ColorPrefs.getColor(context, cx.ring.utils.ColorPrefs.STATUS_SENDING)) }
+        MessageStatusView.IconState.SUCCESS -> ContextCompat.getDrawable(context, R.drawable.receive)?.mutate()
+            ?.apply { setTint(cx.ring.utils.ColorPrefs.getColor(context, cx.ring.utils.ColorPrefs.STATUS_SUCCESS)) }
+        MessageStatusView.IconState.DISPLAYED -> SkAvatarRow(seenBy.take(4).map {
+            AvatarDrawable.Builder().withCircleCrop(true).withContact(it).withPresence(false).build(context)
+        })
+    }
+
+    /** shiroikuma: a document or picture shows its status after its time, like a text bubble. */
+    private fun skStatusInTime(viewHolder: ConversationViewHolder, time: TextView?) {
+        time ?: return
+        val icon = viewHolder.mStatusIcon ?: return
+        time.setCompoundDrawablesRelative(null, null, null, null)
+        icon.mirror = { state, seenBy ->
+            val d = skStatusDrawable(time.context, state, seenBy)
+            if (d != null) {
+                val h = minOf(cx.ring.utils.FontUtil.statusIconSizePx(time.context), time.lineHeight).coerceAtLeast(1)
+                val iw = d.intrinsicWidth; val ih = d.intrinsicHeight
+                d.setBounds(0, 0, if (iw > 0 && ih > 0) h * iw / ih else h, h)
+                time.compoundDrawablePadding = (4 * time.resources.displayMetrics.density).toInt()
+            }
+            time.setCompoundDrawablesRelative(null, null, d, null)
+        }
+    }
+
+    /** shiroikuma: after a tap on a quote, the frame of the original is drawn thick for a moment. */
+    fun skFlash(row: View) {
+        val bubble = row.findViewById<MessageBubble>(R.id.message_content) ?: return
+        val shape = bubble.background as? GradientDrawable ?: return
+        val border = bubble.getTag(R.id.message_content) as? Int ?: return
+        val dens = res.displayMetrics.density
+        shape.setStroke((6 * dens).toInt(), border)
+        bubble.postDelayed({ shape.setStroke((2 * dens).toInt(), border) }, 1300)
+    }
+
     private fun configureSender(
         viewHolder: ConversationViewHolder,
         interaction: Interaction,
@@ -2383,6 +2533,11 @@ class ConversationAdapter(
         configureTimestamp(convViewHolder, interaction, isDateShown)
 
         convViewHolder.mCallTime?.text = TextUtils.timestampToTime(context, formatter, callHistory.timestamp)
+        // shiroikuma: a call entry carries the caller's avatar and its status like every message.
+        if (!callHistory.isGroupCall) convViewHolder.mCallInfoLayout?.let {
+            skBorderAvatar(convViewHolder, interaction, it)
+            skStatusInTime(convViewHolder, convViewHolder.mCallTime)
+        }
         // When a group call is occurring but you are not in it, a message is displayed
         // in conversation to inform the user about the call and invite him to join.
         if (callHistory.isGroupCall) {
@@ -2675,4 +2830,23 @@ class ConversationAdapter(
 
     }
 
+}
+
+/** shiroikuma: up to a few round avatars in a row, each overlapping the one before by a third. */
+private class SkAvatarRow(private val items: List<Drawable>) : Drawable() {
+    override fun getIntrinsicHeight(): Int = 90
+    override fun getIntrinsicWidth(): Int = if (items.isEmpty()) 90 else 90 + (items.size - 1) * 60
+    override fun draw(canvas: android.graphics.Canvas) {
+        val b = bounds
+        val h = b.height()
+        items.forEachIndexed { i, d ->
+            val left = b.left + i * h * 2 / 3
+            d.setBounds(left, b.top, left + h, b.bottom)
+            d.draw(canvas)
+        }
+    }
+    override fun setAlpha(alpha: Int) {}
+    override fun setColorFilter(colorFilter: android.graphics.ColorFilter?) {}
+    @Deprecated("Deprecated in Java")
+    override fun getOpacity(): Int = android.graphics.PixelFormat.TRANSLUCENT
 }

@@ -46,6 +46,17 @@ class MessageStatusView @JvmOverloads constructor(
     var iconState = IconState.NONE
         private set
 
+    /**
+     * shiroikuma: a text message shows its status after the time inside the bubble. This view then
+     * keeps its state (the adapter reads it) but stays gone, and reports every change.
+     */
+    var mirror: ((IconState, Collection<ContactViewModel>) -> Unit)? = null
+        set(value) {
+            field = value
+            if (value != null) visibility = View.GONE
+        }
+    private fun show() { visibility = if (mirror != null) View.GONE else View.VISIBLE }
+
     // Add or remove views to match the given count.
     // "Sending" or "Sent" need 1 view, "Displayed" needs as many views as there are contacts.
     private fun resize(count: Int) {
@@ -124,6 +135,7 @@ class MessageStatusView @JvmOverloads constructor(
     fun updateNone() {
         visibility = View.GONE
         iconState = IconState.NONE
+        mirror?.invoke(IconState.NONE, emptyList())
     }
 
     fun updateSending() {
@@ -137,7 +149,8 @@ class MessageStatusView @JvmOverloads constructor(
                 android.content.res.ColorStateList.valueOf(cx.ring.utils.ColorPrefs.getColor(context, cx.ring.utils.ColorPrefs.STATUS_SENDING)))
             iconState = IconState.SENDING
         }
-        visibility = View.VISIBLE
+        show()
+        mirror?.invoke(IconState.SENDING, emptyList())
     }
 
     fun updateSuccess() {
@@ -149,7 +162,8 @@ class MessageStatusView @JvmOverloads constructor(
                 android.content.res.ColorStateList.valueOf(cx.ring.utils.ColorPrefs.getColor(context, cx.ring.utils.ColorPrefs.STATUS_SUCCESS)))
             iconState = IconState.SUCCESS
         }
-        visibility = View.VISIBLE
+        show()
+        mirror?.invoke(IconState.SUCCESS, emptyList())
     }
 
     fun updateDisplayed(seenBy: Collection<ContactViewModel>) {
@@ -167,7 +181,8 @@ class MessageStatusView @JvmOverloads constructor(
                 iconState = IconState.DISPLAYED
             }
         }
-        visibility = View.VISIBLE
+        show()
+        mirror?.invoke(if (seenBy.isEmpty()) IconState.NONE else IconState.DISPLAYED, seenBy)
     }
 
     companion object {

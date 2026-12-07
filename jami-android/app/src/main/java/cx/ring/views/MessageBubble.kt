@@ -118,6 +118,25 @@ class MessageBubble(context: Context, attrs: AttributeSet?) : ViewGroup(context,
         cx.ring.utils.FontUtil.apply(messageTime, cx.ring.utils.FontPrefs.MSG_TIME)
     }
 
+    /**
+     * shiroikuma: the message status (sending, sent, read-by avatars) shown after the time, inside
+     * the bubble. Its height is capped to one line of the time text, so the last-line layout holds.
+     */
+    fun setStatusDrawable(d: android.graphics.drawable.Drawable?, wantedSizePx: Int) {
+        if (d == null) {
+            if (messageTime.compoundDrawablesRelative[2] == null) return
+            messageTime.setCompoundDrawablesRelative(null, null, null, null)
+        } else {
+            val h = minOf(wantedSizePx, messageTime.lineHeight).coerceAtLeast(1)
+            val iw = d.intrinsicWidth; val ih = d.intrinsicHeight
+            val w = if (iw > 0 && ih > 0) h * iw / ih else h
+            d.setBounds(0, 0, w, h)
+            messageTime.compoundDrawablePadding = (4 * resources.displayMetrics.density).toInt()
+            messageTime.setCompoundDrawablesRelative(null, null, d, null)
+        }
+        requestLayout()
+    }
+
     /** Height of one line of the message text (tracks the chat-text font). */
     fun textLineHeight(): Int = messageText.lineHeight
 
@@ -201,7 +220,9 @@ class MessageBubble(context: Context, attrs: AttributeSet?) : ViewGroup(context,
         measuredLastLineWidth = if (messageText.lineCount > 0) ceil(messageText.layout.getLineWidth(messageText.lineCount - 1)).toInt() else 0
         calculatedCase = getCase(width)
 
-        val desiredWidth = calculateDesiredWidth(calculatedCase)
+        // shiroikuma: honour a minimum width (a reply is made as wide as the quote above it).
+        val desiredWidth = minOf(max(calculateDesiredWidth(calculatedCase), suggestedMinimumWidth),
+            if (MeasureSpec.getMode(widthMeasureSpec) == MeasureSpec.UNSPECIFIED) Int.MAX_VALUE else width)
         val desiredHeight = calculateDesiredHeight(calculatedCase)
 
         val link = linkPreview

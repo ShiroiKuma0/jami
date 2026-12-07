@@ -23,6 +23,7 @@
     <string name="sk_set_el_conv_title">会話名</string>
     <string name="sk_set_el_sent">送信したメッセージ</string>
     <string name="sk_set_el_received">受信したメッセージ</string>
+    <string name="sk_set_el_quote">返信に引用したメッセージ</string>
     <string name="sk_set_el_msg_time">メッセージの時刻</string>
     <string name="sk_set_el_link_card">リンクプレビューのカード</string>
     <string name="sk_set_el_file">ファイルのメッセージ</string>

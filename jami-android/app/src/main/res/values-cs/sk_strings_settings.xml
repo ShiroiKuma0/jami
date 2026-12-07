@@ -23,6 +23,7 @@
     <string name="sk_set_el_conv_title">Název konverzace</string>
     <string name="sk_set_el_sent">Odeslaná zpráva</string>
     <string name="sk_set_el_received">Přijatá zpráva</string>
+    <string name="sk_set_el_quote">Citovaná zpráva nad odpovědí</string>
     <string name="sk_set_el_msg_time">Čas zprávy</string>
     <string name="sk_set_el_link_card">Karta s náhledem odkazu</string>
     <string name="sk_set_el_file">Zpráva se souborem</string>
