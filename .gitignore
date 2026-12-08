@@ -23,3 +23,6 @@ jami-android/captures/
 .claude/.cache/
 
 .scratch/
+
+# Signing (password; never committed)
+keystore.properties

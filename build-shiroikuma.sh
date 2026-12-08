@@ -32,7 +32,10 @@
 #   rustup override set 1.97.1 && rustup target add aarch64-linux-android --toolchain 1.97.1   # in this repo
 #   echo "sdk.dir=$HOME/android-sdk" > jami-android/local.properties                          # gitignored
 #   The keystore cannot be recreated: a new key would not update the installed app. If
-#   ~/.android-keystores/jami-custom.jks or jami-custom.pw is missing, restore both from backup.
+#   ~/.android-keystores/jami-custom.jks is missing, restore it from backup.
+#   Signing reads keystore.properties at the repository root (gitignored, mode 600: storeFile,
+#   storePassword, keyAlias, keyPassword). The password is in the registry
+#   ~/〇/[666] 私資料/[666][27] 暗号/android-keystores.org; never write it anywhere else.
 #
 # ── First-time clone ──────────────────────────────────────────────────────────────────────────────
 #   cd ~/git && git clone git@github.com:ShiroiKuma0/shiroikuma-jami.git shiroikuma-jami
@@ -485,6 +488,9 @@ fi
 if [ -e ~/tmp/"$apk_name" ]; then
   echo -e "\033[1;31m>>> ~/tmp/$apk_name already exists — a build never overwrites an older one. Stopping.\033[0m"; exit 1
 fi
+if [ ! -r "$HOME/git/shiroikuma-jami/keystore.properties" ]; then
+  echo -e "\033[1;31m>>> keystore.properties is missing — create it from the registry before building.\033[0m"; exit 1
+fi
 echo -e "\033[1;36m>>> Will produce: $apk_name (versionCode $CODE)\033[0m"
 
 cd ~/git/shiroikuma-jami/jami-android
@@ -501,7 +507,12 @@ printf 'BUILD_BASE=%s\nBUILD_NUMBER=%s\nFORK_VERSION_CODE=%s\n' "$pin_sha" "$N" 
 unsigned_apk=$(ls -t app/build/outputs/apk/withUnifiedPush/release/*.apk 2>/dev/null | head -1)
 r ls -lh "$unsigned_apk"
 r zipalign -p -f 4 "$unsigned_apk" /tmp/jami-aligned.apk
-r apksigner sign --ks ~/.android-keystores/jami-custom.jks --ks-key-alias jami-custom --ks-pass file:$HOME/.android-keystores/jami-custom.pw --out /tmp/jami-signed.apk /tmp/jami-aligned.apk
+ksp="$HOME/git/shiroikuma-jami/keystore.properties"
+ksv() { grep -m1 "^$1=" "$ksp" | cut -d= -f2-; }
+SK_KS_FILE=$(ksv storeFile) SK_KS_ALIAS=$(ksv keyAlias)
+export SK_KS_PASS=$(ksv storePassword) SK_KEY_PASS=$(ksv keyPassword)
+r apksigner sign --ks "$SK_KS_FILE" --ks-key-alias "$SK_KS_ALIAS" --ks-pass env:SK_KS_PASS --key-pass env:SK_KEY_PASS --out /tmp/jami-signed.apk /tmp/jami-aligned.apk
+unset SK_KS_PASS SK_KEY_PASS
 r apksigner verify --verbose /tmp/jami-signed.apk || { echo -e '\033[1;31m>>> signature does not verify — nothing copied.\033[0m'; exit 1; }
 
 # SK-PATCHSUM stamps — written ONLY here, after a fully successful build. Writing them at gate
