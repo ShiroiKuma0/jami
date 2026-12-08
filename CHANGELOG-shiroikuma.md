@@ -7,7 +7,10 @@ listed is built on top of stock.
 
 ---
 
-## Unreleased
+## 20261106-01+2026-11-18.16-14.g0fc04d09+063 — 2026-12-08
+
+Built on upstream 20261106-01 at `0fc04d099`, the same base as `+062`; nothing new from upstream.
+A packaging release: the app itself changes only in the about page's repository link.
 
 ### 白い熊 GNU Jami
 
@@ -17,7 +20,8 @@ listed is built on top of stock.
   the first); it is no longer computed from upstream's code and the build counter.
 - The build counter restarts at `+000` on every new upstream base, not only on a new upstream
   version.
-- The build is one tracked script, `build-shiroikuma.sh`; it refuses to overwrite an existing APK.
+- The build is one tracked script, `build-shiroikuma.sh`; it refuses to overwrite an existing APK,
+  and it signs with the keystore named in the repository's own (untracked) `keystore.properties`.
 - The repository is now `ShiroiKuma0/shiroikuma-jami` (it was `ShiroiKuma0/jami`); the link on the
   settings' about page follows it.
 - This changelog is now `CHANGELOG-shiroikuma.md`, one section per release with our changes under
