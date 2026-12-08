@@ -242,5 +242,5 @@
     <string name="sk_set_about_based_on_value">GNU Jami by Savoir-faire Linux Inc.</string>
     <string name="sk_set_about_licence">Licence</string>
     <string name="sk_set_about_source">Source code on GitHub</string>
-    <string name="sk_set_about_repo_url" translatable="false">https://github.com/ShiroiKuma0/jami</string>
+    <string name="sk_set_about_repo_url" translatable="false">https://github.com/ShiroiKuma0/shiroikuma-jami</string>
 </resources>
