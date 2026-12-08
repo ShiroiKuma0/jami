@@ -18,6 +18,8 @@ listed is built on top of stock.
 - The build counter restarts at `+000` on every new upstream base, not only on a new upstream
   version.
 - The build is one tracked script, `build-shiroikuma.sh`; it refuses to overwrite an existing APK.
+- The repository is now `ShiroiKuma0/shiroikuma-jami` (it was `ShiroiKuma0/jami`); the link on the
+  settings' about page follows it.
 - This changelog is now `CHANGELOG-shiroikuma.md`, one section per release with our changes under
   “白い熊 GNU Jami” and what upstream brought under “Upstream GNU Jami”.
 
