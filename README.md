@@ -24,7 +24,7 @@ with a **predefined reply** — general or per contact — **call recording** th
 as a playable message, a visible **call timer**, a speaker choice that survives pick-up, and a fix for a device class whose
 microphone hands the app nothing but digital silence.
 
-**📥 Latest release: [`20261106-01+2026-11-18.16-14.g0fc04d09+062`](https://github.com/ShiroiKuma0/jami/releases/latest)** — [all releases & APK downloads »](https://github.com/ShiroiKuma0/jami/releases)
+**📥 Latest release: [`20261106-01+2026-11-18.16-14.g0fc04d09+062`](https://github.com/ShiroiKuma0/shiroikuma-jami/releases/latest)** — [all releases & APK downloads »](https://github.com/ShiroiKuma0/shiroikuma-jami/releases)
 
 </div>
 
@@ -35,7 +35,7 @@ microphone hands the app nothing but digital silence.
 This fork ships as **`shiroikuma.jami`** (label **白い熊 GNU Jami**) with its own FileProvider
 authority, so it installs **right next to** the official `cx.ring` from F-Droid / Play — two apps,
 two accounts, no conflict. It's signed with its own key, so it never installs *over* official Jami
-(Android refuses mismatched keys); grab the APK from the [releases page](https://github.com/ShiroiKuma0/jami/releases)
+(Android refuses mismatched keys); grab the APK from the [releases page](https://github.com/ShiroiKuma0/shiroikuma-jami/releases)
 and install it as its own app.
 
 Built for **arm64-v8a**; the C++ Jami daemon and all of its contrib are compiled from source. Jami
