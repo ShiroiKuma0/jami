@@ -7,12 +7,30 @@ listed is built on top of stock.
 
 ---
 
-## `20261106-01+2026-11-18.16-14.g0fc04d09+062` — 2026-12-07
+## Unreleased
+
+### 白い熊 GNU Jami
+
+#### 📦 Packaging
+
+- The version code is the fork's own plain number, raised by one with every build (`5070063` is
+  the first); it is no longer computed from upstream's code and the build counter.
+- The build counter restarts at `+000` on every new upstream base, not only on a new upstream
+  version.
+- The build is one tracked script, `build-shiroikuma.sh`; it refuses to overwrite an existing APK.
+- This changelog is now `CHANGELOG-shiroikuma.md`, one section per release with our changes under
+  “白い熊 GNU Jami” and what upstream brought under “Upstream GNU Jami”.
+
+---
+
+## 20261106-01+2026-11-18.16-14.g0fc04d09+062 — 2026-12-07
 
 Built on upstream 20261106-01 at `0fc04d099`, the same base as `+058`. Builds `+059` to `+062`
 are one line of work on the conversation screen; `+059` to `+061` were not released.
 
-### 💬 A reply shows what it answers
+### 白い熊 GNU Jami
+
+#### 💬 A reply shows what it answers
 
 The quote above a reply was a filled box in the bubble's own colour — yellow text on a lime
 fill, unreadable — and a reply of one's own showed a single unboxed line.
@@ -26,7 +44,7 @@ fill, unreadable — and a reply of one's own showed a single unboxed line.
 - **Three colour roles** — text, fill, border — under Settings → “Quoted message above a reply”.
   English, Japanese and Czech.
 
-### 👤 Whose message it is, at a glance
+#### 👤 Whose message it is, at a glance
 
 Outlined bubbles on the left and on the right were hard to tell apart.
 
@@ -39,12 +57,14 @@ Outlined bubbles on the left and on the right were hard to tell apart.
 
 ---
 
-## `20261106-01+2026-11-18.16-14.g0fc04d09+058` — 2026-12-05
+## 20261106-01+2026-11-18.16-14.g0fc04d09+058 — 2026-12-05
 
 Built on upstream 20261106-01 at `0fc04d099`, the same base as `+051`. Builds `+052` to `+058`
 are one line of work, done on a hotel network abroad; `+052` to `+057` were not released.
 
-### 🌐 An account leaves a DHT proxy that does not serve it
+### 白い熊 GNU Jami
+
+#### 🌐 An account leaves a DHT proxy that does not serve it
 
 Two of four accounts were offline for hours: both had drawn `dhtproxy1.jami.net`, which answered
 every port with a reset to that network's address while it served everybody else, and the daemon
@@ -65,7 +85,7 @@ the proxy off and on by hand.
   resolve, at each network change and hourly.
 - Daemon patch `jami-proxy-switch.patch`: `libjami::switchProxyServer`.
 
-### 📨 An undelivered message is asked for again
+#### 📨 An undelivered message is asked for again
 
 A message sat 47 minutes without one dial, and a file to another phone waited four minutes although
 that phone answered in two seconds.
@@ -82,7 +102,7 @@ that phone answered in two seconds.
 - The wedge detector leaves a stuck message alone for 90 seconds after a request for it; it used to
   “recover” the account seconds after the channel had opened.
 
-### 📶 A second without Wi-Fi no longer costs the registration or the push token
+#### 📶 A second without Wi-Fi no longer costs the registration or the push token
 
 - **The “startup stall” check applies to a start only** — the first ten minutes of a process and a
   state that has itself stood for a minute. It had re-registered all four accounts three seconds
@@ -98,7 +118,7 @@ that phone answered in two seconds.
   sleep in the background. All accounts had sat deaf, every contact red, while that proof stood the
   watchdog down.
 
-### 🔎 Fewer look-ups
+#### 🔎 Fewer look-ups
 
 - **The watchdog's network check asks for one IPv4 address** of the TURN server and keeps it for
   30 minutes. It made three look-ups per check, each with an IPv6 question that an IPv4-only
@@ -106,19 +126,21 @@ that phone answered in two seconds.
 - Daemon-contrib patch `dhtnet-turn-skip-ipv6-lookup.patch`: the TURN cache asks for the server's
   IPv6 address only when IPv6 can be routed at all.
 
-### 🕒 Times in the history follow the phone's time zone
+#### 🕒 Times in the history follow the phone's time zone
 
 - **No date formatter is kept between uses.** After a journey the history carried the old and the
   new time zone side by side, and its day ran a day ahead of its time. Seven places fixed.
 
 ---
 
-## `20261106-01+2026-11-18.16-14.g0fc04d09+051` — 2026-12-03
+## 20261106-01+2026-11-18.16-14.g0fc04d09+051 — 2026-12-03
 
 Built on upstream 20261106-01 at `0fc04d099`, the same base as `+049`. Builds `+050` and `+051`
 are one change; `+050` was not released.
 
-### ⚙️ The “App settings” pill on the UI page opens the settings
+### 白い熊 GNU Jami
+
+#### ⚙️ The “App settings” pill on the UI page opens the settings
 
 The UI page is shown inside the settings page. Its first pill asked for the settings to be opened,
 found them open already, and did nothing.
@@ -126,7 +148,7 @@ found them open already, and did nothing.
 - **The pill closes the UI page and shows the app's settings list**, whether the UI page was reached
   through the settings or directly from the status dot, a dialog pill or the menu.
 
-### ℹ️ The UI page says what the app is
+#### ℹ️ The UI page says what the app is
 
 - **A folding block under the index pills**, folded until opened and remembered as left, headed by
   the app's own icon and its label.
@@ -140,11 +162,13 @@ found them open already, and did nothing.
 
 ---
 
-## `20261106-01+2026-11-18.16-14.g0fc04d09+049` — 2026-12-01
+## 20261106-01+2026-11-18.16-14.g0fc04d09+049 — 2026-12-01
 
 Built on upstream 20261106-01 at `0fc04d099`, the same base as `+048`.
 
-### 🟡 A message that arrived off screen stays unread until it is shown
+### 白い熊 GNU Jami
+
+#### 🟡 A message that arrived off screen stays unread until it is shown
 
 On a two-pane screen the last conversation starts together with the app. Stock marks everything
 read the moment the conversation pane starts, so the unread border of the row was gone before it
@@ -157,14 +181,14 @@ could be seen, and the sender was told “displayed” for a message nobody had 
 - A message that arrives while the conversation is on screen is marked read at once, as before.
   Bubbles and the TV screens keep the previous behaviour.
 
-### 🔖 A “New” line above the first unseen message
+#### 🔖 A “New” line above the first unseen message
 
 - A thin line with “New” (「新着」, “Nové”) above the first message that arrived while the
   conversation was off screen, in the colour of the unread border. It stays until the conversation
   is left.
 - The pane scrolls to that message when it starts, the end of the message before it still showing.
 
-### 🖼 A received picture stays in view
+#### 🖼 A received picture stays in view
 
 A file arrives as a small card and grows into a picture without any new element; the list only
 followed appended elements, so the picture ended up below the edge.
@@ -174,11 +198,13 @@ followed appended elements, so the picture ended up below the edge.
 
 ---
 
-## `20261106-01+2026-11-18.16-14.g0fc04d09+048` — 2026-11-30
+## 20261106-01+2026-11-18.16-14.g0fc04d09+048 — 2026-11-30
 
 Built on upstream 20261106-01 at `0fc04d099`, the same base as `+044`.
 
-### ⏳ A waiting message says why it waits
+### 白い熊 GNU Jami
+
+#### ⏳ A waiting message says why it waits
 
 A sent message with an empty circle said nothing: the contact could be asleep, unreachable, or
 about to receive it. Stock shows the circle and no more.
@@ -197,7 +223,7 @@ about to receive it. Stock shows the circle and no more.
   nothing, and it disappears the moment the circle fills. The message list keeps its place when
   the line comes and goes. Never shown for a group.
 
-### 📤 Leaving the app no longer strands a message
+#### 📤 Leaving the app no longer strands a message
 
 The accounts go to sleep five seconds after the app leaves the screen. A message sent just before
 that to a sleeping phone was left waiting until the app was opened again or a push arrived.
@@ -206,7 +232,7 @@ that to a sleeping phone was left waiting until the app was opened again or a pu
   the accounts stay awake under a partial wake lock, checked every ten seconds. The hold ends the
   moment the message is delivered, and after two minutes at the latest.
 
-### 🔴 The dot tells the truth about an unanswering contact
+#### 🔴 The dot tells the truth about an unanswering contact
 
 - **A red verdict stays red.** When the connection watchdog had found a contact unreachable, each
   of our own connection attempts repainted its dot blue for 30 seconds. An attempt of ours in
@@ -216,18 +242,20 @@ that to a sleeping phone was left waiting until the app was opened again or a pu
   message's status map — which is always “displayed” for one's own message — as a delivery.
 - Every “was it delivered?” test in the app now leaves that entry out, through one shared function.
 
-### 📦 Packaging
+#### 📦 Packaging
 
 - The build reads the signing password from a file outside the repository; it is no longer
   written in the build instructions.
 
 ---
 
-## `20261106-01+2026-11-18.16-14.g0fc04d09+044` — 2026-11-29
+## 20261106-01+2026-11-18.16-14.g0fc04d09+044 — 2026-11-29
 
 Built on upstream 20261106-01 at `0fc04d099`, the same base as `+043`.
 
-### 📞 A sleeping phone no longer makes a call look dead
+### 白い熊 GNU Jami
+
+#### 📞 A sleeping phone no longer makes a call look dead
 
 A stock phone in doze answered a connection request after 41 seconds. Until then the call screen
 showed nothing under the contact's picture, and the call gave up on its own after 30 seconds.
@@ -241,7 +269,7 @@ showed nothing under the contact's picture, and the call gave up on its own afte
   first 30 seconds. A call to a device that is truly gone therefore takes up to 90 seconds to
   end by itself.
 
-### 🔵 Opening a chat with a blue contact dials it
+#### 🔵 Opening a chat with a blue contact dials it
 
 A blue dot means that the contact is announced on the network and no channel to it is open. After
 the app has been in the background every channel is closed, and nothing dialled again until a
@@ -255,11 +283,13 @@ message was sent.
 
 ---
 
-## `20261106-01+2026-11-18.16-14.g0fc04d09+043` — 2026-11-28
+## 20261106-01+2026-11-18.16-14.g0fc04d09+043 — 2026-11-28
 
 Built on upstream 20261106-01 at `0fc04d099`, the same base as `+042`.
 
-### 📨 The wake owed to an untyped push is armed only while the accounts sleep
+### 白い熊 GNU Jami
+
+#### 📨 The wake owed to an untyped push is armed only while the accounts sleep
 
 - `+042` remembered every untyped push dropped inside the cooldown and woke the accounts once at
   the cooldown's end. That included pushes arriving while the accounts were awake — whose request
@@ -270,12 +300,14 @@ Built on upstream 20261106-01 at `0fc04d099`, the same base as `+042`.
 
 ---
 
-## `20261106-01+2026-11-18.16-14.g0fc04d09+042` — 2026-11-28
+## 20261106-01+2026-11-18.16-14.g0fc04d09+042 — 2026-11-28
 
 Built on upstream 20261106-01 at `0fc04d099`, the same base as `+038`. Builds `+039` to `+041`
 were steps towards this one and are not released separately.
 
-### 📡 A phone on the full DHT stays present while the system lets it sleep
+### 白い熊 GNU Jami
+
+#### 📡 A phone on the full DHT stays present while the system lets it sleep
 
 A phone on the full DHT has no push leg: everything it owes the network is a timer of its own. A
 phone on a charger was missing from its own presence key while its account said “registered”, and
@@ -298,7 +330,7 @@ its contacts saw it offline.
   restarted, is reported offline instead of staying “online” in the presence cache for good.
 - All of it is off when every account is on a DHT proxy.
 
-### 📨 A full-DHT phone reaches a peer that sleeps behind push
+#### 📨 A full-DHT phone reaches a peer that sleeps behind push
 
 The push type of a connection request is lost on the public DHT: the same request was served with
 and without its type, and the proxy pushed the copy without it. The sleeping peer then took the
@@ -310,7 +342,7 @@ push for noise and dropped it — one phone's life sign failed 23 times out of 2
 - **The receiver owes one wake.** The first untyped push dropped inside the ten-minute cooldown
   buys one wake at the cooldown's end — still at most one wake per cooldown.
 
-### 🔗 Bridge
+#### 🔗 Bridge
 
 - **`bridge_ping` takes `kind`**: `alive` (the default) or `note`. A note travels under a type of
   its own (`application/x-sk-note`), so it no longer replaces a life sign still waiting for the
@@ -319,19 +351,21 @@ push for noise and dropped it — one phone's life sign failed 23 times out of 2
   `kind` = `alive` or `note`.
 - A push of the note type wakes sleeping accounts like a message.
 
-### 📦 Packaging
+#### 📦 Packaging
 
 - Four new daemon and contrib patches: `opendht-suspend-aware-clock`, `jami-reannounce-presence`,
   `jami-presence-reset`, `jami-redial-undelivered`.
 
 ---
 
-## `20261106-01+2026-11-18.16-14.g0fc04d09+038` — 2026-11-27
+## 20261106-01+2026-11-18.16-14.g0fc04d09+038 — 2026-11-27
 
 Built on upstream 20261106-01 at `0fc04d099`, the same base as `+030`. Builds `+031` to `+037`
 were steps towards this one and are not released separately.
 
-### 🔕 An incoming call stays quiet while a call in another app is up
+### 白い熊 GNU Jami
+
+#### 🔕 An incoming call stays quiet while a call in another app is up
 
 - **No ring into the ear.** With the audio in communication mode a ringtone comes out of the
   earpiece. While a call of another app is up — WhatsApp, the phone's own, any other — an incoming
@@ -346,7 +380,7 @@ were steps towards this one and are not released separately.
 - The ringtone is muted the moment a call goes up anywhere, so that it cannot sound before the
   app has seen the incoming call. A new notification channel, “Incoming calls during another call”.
 
-### 🩺 The watchdog asks the daemon about the proxy, not the log
+#### 🩺 The watchdog asks the daemon about the proxy, not the log
 
 - **No verdict depends on a diagnostics switch any more.** The watchdog acquitted a quiet account
   by reading a diagnostic line of the proxy client from the log. Since all diagnostics are off by
@@ -356,7 +390,7 @@ were steps towards this one and are not released separately.
   `presence-changes.txt`): what the daemon reported for a contact, what the dot showed, and why a
   reported presence was held back; also when the accounts were put to sleep and woken.
 
-### 🌐 App language: a new dialog and a short list
+#### 🌐 App language: a new dialog and a short list
 
 - **日本語 and English are pinned on top** as two pills, outside the scrolling part. Below them one
   framed box scrolls by itself: “System default” first, then every other language by its own name.
@@ -366,23 +400,25 @@ were steps towards this one and are not released separately.
   Chinese simplified and traditional. One row per language. A language chosen earlier that is no
   longer listed stays in force and is shown as the current row.
 
-### 📊 The “Data” panel redrawn
+#### 📊 The “Data” panel redrawn
 
 - The data panel of the connection monitor is laid out anew in the black-yellow look, with boxes
   for received and sent traffic in colours of their own, both settable in the UI settings.
 
-### 📦 Packaging
+#### 📦 Packaging
 
 - `arm64-v8a`, flavour `withUnifiedPush`, signed. Installs side-by-side with official Jami.
 
 ---
 
-## `20261106-01+2026-11-18.16-14.g0fc04d09+030` — 2026-11-26
+## 20261106-01+2026-11-18.16-14.g0fc04d09+030 — 2026-11-26
 
 Built on upstream 20261106-01 at `0fc04d099`, the same base as `+026`. Builds `+027` to `+029`
 were steps towards this one and are not released separately.
 
-### 🩺 The watchdog no longer judges an account for what happened while it slept
+### 白い熊 GNU Jami
+
+#### 🩺 The watchdog no longer judges an account for what happened while it slept
 
 - **A probe that overlaps a sleep is void.** With push enabled, accounts in the background are
   switched off and woken by a push for about 30 seconds. The watchdog's probe needs 60 seconds for
@@ -403,7 +439,7 @@ were steps towards this one and are not released separately.
 - A consequence: an account that is only ever awake for half a minute at a time is not probed for
   a wedge during those wake-ups. The push-leg check still runs while it sleeps.
 
-### 🫀 Bridge: an “alive” ping that is not a chat message (bridge version 6)
+#### 🫀 Bridge: an “alive” ping that is not a chat message (bridge version 6)
 
 - **`bridge_ping`** (`account`, `peer`, `text`) sends an account message of our own type,
   `application/x-sk-alive`, to another account. It dials the peer like a normal send and is
@@ -421,24 +457,26 @@ were steps towards this one and are not released separately.
   not know the type and dropped every ping after the first as noise.)
 - `bridge_describe` reports version `6` and lists both methods.
 
-### 🧩 Patches
+#### 🧩 Patches
 
 - `patches/jami-alive-ping.patch`, guard `SK-ALIVE` in `daemon/src/im/message_engine.cpp`; applied
   after `jami-read-receipt-retry.patch`, whose `isSilent()` it extends.
 - The read-receipt change of `+026` is filed upstream as Gerrit change 37384.
 
-### 📦 Packaging
+#### 📦 Packaging
 
 - `withUnifiedPush` flavour, signed release, `arm64-v8a`. Installs over `+026` in place.
 
 ---
 
-## `20261106-01+2026-11-18.16-14.g0fc04d09+026` — 2026-11-26
+## 20261106-01+2026-11-18.16-14.g0fc04d09+026 — 2026-11-26
 
 Built on upstream 20261106-01 at `0fc04d099`, the same base as `+021`. Builds `+022` to `+025`
 were steps towards this one and are not released separately.
 
-### ↔️ The split between the list and the chat can be dragged
+### 白い熊 GNU Jami
+
+#### ↔️ The split between the list and the chat can be dragged
 
 - **Long-press the split and drag** to make the conversation list narrower or wider; both panes
   resize as you move. The list keeps at least 160 dp and the chat at least 300 dp.
@@ -450,7 +488,7 @@ were steps towards this one and are not released separately.
 - The position, and whether the list is hidden, are remembered across restarts. The single-pane
   layout (folded screen, or split view switched off) is unchanged.
 
-### 📋 Conversation list
+#### 📋 Conversation list
 
 - **Thin lines between the rows**, in the existing “List divider” colour role. They start at the
   text rather than under the avatar, and are left out above and below the selected row.
@@ -458,7 +496,7 @@ were steps towards this one and are not released separately.
   (“Jan…oda”), which hid the part that tells two names apart. The name in the chat's top bar is
   treated the same way.
 
-### 📎 Sent files
+#### 📎 Sent files
 
 - **A sent file that nobody has downloaded yet says so** after its size: “not downloaded yet”
   (「未転送」, „zatím nestaženo“). In a swarm a file is never pushed — the receiver pulls it, and
@@ -469,7 +507,7 @@ were steps towards this one and are not released separately.
 - **The status icon no longer covers the time** on a sent file's card: the card moves clear of
   the icon when one is shown.
 
-### ✅ Read receipts are queued instead of dropped
+#### ✅ Read receipts are queued instead of dropped
 
 - A read receipt used to be sent only over a message connection that happened to be open at the
   instant the message was displayed. With none open it was dropped — not queued, not retried — so
@@ -481,23 +519,25 @@ were steps towards this one and are not released separately.
   side, so it improves when that side runs this build too, or when upstream takes the change — it
   has been prepared for GNU Jami's Gerrit.
 
-### 🧩 Patches
+#### 🧩 Patches
 
 - `patches/jami-read-receipt-retry.patch`, guard `SK-READRETRY` in
   `daemon/src/jamidht/jamiaccount.cpp` (also `jamiaccount.h` and `im/message_engine.cpp`); applied
   after `jami-late-answer-redial.patch`.
 
-### 📦 Packaging
+#### 📦 Packaging
 
 - `withUnifiedPush` flavour, signed release, `arm64-v8a`. Installs over `+021` in place.
 
 ---
 
-## `20261106-01+2026-11-18.16-14.g0fc04d09+021` — 2026-11-26
+## 20261106-01+2026-11-18.16-14.g0fc04d09+021 — 2026-11-26
 
 Built on upstream 20261106-01 at `0fc04d099`, the same base as `+020`.
 
-### 📨 A message to a sleeping phone no longer waits for the next trigger
+### 白い熊 GNU Jami
+
+#### 📨 A message to a sleeping phone no longer waits for the next trigger
 
 - **A late answer now makes the sender dial again at once.** A phone in deep sleep sees a
   connection request only when it next wakes, and answers after the 30 seconds the sender waits.
@@ -514,22 +554,24 @@ Built on upstream 20261106-01 at `0fc04d099`, the same base as `+020`.
 - With **Settings → Diagnostics → Connections** on, the connection trace shows
   `late-answer redial` each time it fires.
 
-### 🧩 Patches
+#### 🧩 Patches
 
 - `patches/dhtnet-late-answer-redial.patch` adds `ConnectionManager::onLateAnswer` to dhtnet;
   `patches/jami-late-answer-redial.patch` uses it in the daemon. Guard `SK-LATEANSWER` in both.
 
-### 📦 Packaging
+#### 📦 Packaging
 
 - `withUnifiedPush` flavour, signed release, `arm64-v8a`. Installs over `+020` in place.
 
 ---
 
-## `20261106-01+2026-11-18.16-14.g0fc04d09+020` — 2026-11-24
+## 20261106-01+2026-11-18.16-14.g0fc04d09+020 — 2026-11-24
 
 Built on upstream 20261106-01 at `0fc04d099`, the same base as `+019`.
 
-### 🎨 UI page
+### 白い熊 GNU Jami
+
+#### 🎨 UI page
 
 - **Section icons in seven colours, by meaning.** Every section heading and its chip in the index
   is coloured by what kind of thing the section is: yellow for the base and its settings, green
@@ -540,31 +582,33 @@ Built on upstream 20261106-01 at `0fc04d099`, the same base as `+019`.
 - **A new default order** in which no two neighbouring sections share a colour. An order you have
   dragged is kept; “Reset section order” shows the new one.
 
-### 🧭 Menu icons
+#### 🧭 Menu icons
 
 - **Four defaults moved to colours that are easier to tell apart**: call and connect are heavy
   green `#00A550`, message heavy blue `#0066FF`, contact light blue `#00B0FF`, block and mute rose
   `#FF3D7F`. A colour you have set yourself is kept.
 
-### 📡 Connection reliability
+#### 📡 Connection reliability
 
 - **The quiet-node safety net no longer switches itself off.** On full DHT, three hours of
   unbroken silence earn one precautionary recover. It was filed as a wedge incident and counted as
   a strike, so after two quiet stretches the watchdog stood down until something arrived. It is
   now a plain recover: no incident, no strike, no notification.
 
-### 📦 Download
+#### 📦 Download
 
 - `shiroikuma-jami_20261106-01+2026-11-18.16-14.g0fc04d09+020_arm64-v8a.apk` — Android, arm64,
   signed. Installs side-by-side with official Jami.
 
-## `20261106-01+2026-11-18.16-14.g0fc04d09+019` — 2026-11-24
+## 20261106-01+2026-11-18.16-14.g0fc04d09+019 — 2026-11-24
 
 Built on upstream 20261106-01 at `0fc04d099`, the same base as `+003`. Sixteen builds of work:
 the whole app in Japanese and Czech, a far steadier relay node, live progress on sent files, and a
 reworked call screen.
 
-### 🌐 Languages
+### 白い熊 GNU Jami
+
+#### 🌐 Languages
 
 - **Full Japanese translation.** Every string of the app is Japanese now — the fork's own and the
   third of upstream's that upstream's Japanese translation lacks (479 strings). No screen shows
@@ -585,7 +629,7 @@ reworked call screen.
   opens scrolled to the current choice, and right-to-left languages keep the same layout.
 - **“Directory”, never “folder”**, in all three languages.
 
-### 📡 Connection reliability
+#### 📡 Connection reliability
 
 - **No re-registration six seconds into every start.** The first network report of a process was
   counted as a change of network, so every full-DHT account was unregistered and registered again
@@ -600,11 +644,11 @@ reworked call screen.
   whose process had just been restarted could sit until the next unrelated notification, because
   the fetch ran into a dead git channel and nothing tried again.
 
-### 📤 Sent files
+#### 📤 Sent files
 
 - **A progress bar on the sent-file bubble**, with the live byte count, in its own colour roles.
 
-### 📞 Call screen
+#### 📞 Call screen
 
 - **Decline, hang up and “End call” are dark red with white inside**; answer is yellow with a
   black phone. Each colour is a settable role under Calls.
@@ -612,7 +656,7 @@ reworked call screen.
   underneath the control sheet — and it goes away when the call connects.
 - **“Message” on the incoming-call screen is “Quick reply”**, also in the call notification.
 
-### 🔬 Diagnostics
+#### 🔬 Diagnostics
 
 - **“Connection trace” switch**: keeps the daemon's connection lines in a file of the diagnostics
   directory (`connection-trace.txt`, two files of 8 MiB at most). Logcat is not a record — on some
@@ -620,26 +664,28 @@ reworked call screen.
 - **Channel diagnostics** (daemon patch `SK-CHANDIAG`): every incoming channel request with its
   verdict, and the swarm channel's results, under the Connections switch.
 
-### 🤖 Automation bridge
+#### 🤖 Automation bridge
 
 - **`bridge_mark_read`** clears a conversation's unread state (bridge version 5).
 
-### 🎨 UI page
+#### 🎨 UI page
 
 - **Every chip of the section index carries its section's icon.**
 - A new colour role, “Section icon: words, written and read”.
 
-### 📦 Download
+#### 📦 Download
 
 - `shiroikuma-jami_20261106-01+2026-11-18.16-14.g0fc04d09+019_arm64-v8a.apk` — Android, arm64,
   signed. Installs side-by-side with official Jami.
 
-## `20261106-01+2026-11-18.16-14.g0fc04d09+003` — 2026-11-22
+## 20261106-01+2026-11-18.16-14.g0fc04d09+003 — 2026-11-22
 
 Built on upstream 20261106-01 at `0fc04d099`, the same base as `+002`. This release puts back four
 things the 20261106-01 sync had quietly undone in the main view.
 
-### 🩹 Restored after the sync
+### 白い熊 GNU Jami
+
+#### 🩹 Restored after the sync
 
 - **The message entry box has its yellow outline again.** Upstream turned the box into a Material
   card, which discards the foreground drawable our outline was attached to — so the entry row sat
@@ -652,7 +698,7 @@ things the 20261106-01 sync had quietly undone in the main view.
 - **Incoming file cards** reach the right edge of the screen again instead of stopping at
   upstream's new guideline.
 
-## `20261106-01+2026-11-18.16-14.g0fc04d09+002` — 2026-11-22
+## 20261106-01+2026-11-18.16-14.g0fc04d09+002 — 2026-11-22
 
 **New upstream base: 20261106-01** (“Tim Berners-Lee”), at upstream commit `0fc04d099` — 62 commits
 past the previous base, with the daemon moved to `e62dfcb61` (OpenDHT 4.4.99, a newer dhtnet,
@@ -663,7 +709,57 @@ labels, share-to-label, a dependency bump and a daemon-API rename) call daemon f
 than the daemon upstream itself pins, so upstream's tip does not compile. They arrive with the
 next sync.
 
-### ⬆️ What comes from upstream
+### 白い熊 GNU Jami
+
+#### 🔁 Two of our fixes are now upstream's
+
+- The typing indicator that froze after one bounce (Gerrit 36780) — our copy dropped out.
+- The name-server resolver that replayed a failed DNS lookup forever (Gerrit 36883, daemon
+  `ab2dd626d`) — `jami-namedirectory-reresolve.patch` is retired.
+
+#### 🧩 Where the fork deliberately differs from this upstream
+
+- **The daemon still starts with the app process.** Upstream now starts it on the first screen or
+  push, to gate its new device-transfer backup. The fork's watchdog, automation receivers and boot
+  path rely on a running daemon, so the eager start stays; upstream's backup gate is kept.
+- **Connectivity handling stays in the fork's own code** — debounced network settle, reconnect on
+  a path change, the recovery watchdogs. Upstream's new network monitor is not started, since
+  running both would report every change to the daemon twice.
+- **Push wake-up keeps the fork's path** (expiry wake, noise cooldown).
+- **Contact picker:** upstream's redesign, with our “Create new SWARM chat” label. Its rows no
+  longer show presence dots.
+- **Chat-list long-press menu:** upstream's new order, then “Look up name” and “Contact live
+  monitor”.
+
+#### 🌌 Wallpaper
+
+- Upstream's release replaced the welcome background — the picture behind the empty conversation
+  pane — with grey-mauve waves. **The starry dark-blue sky is back**, and stays across future
+  syncs.
+
+#### 🎨 Look
+
+- Upstream's changed and new night colours are folded into the single colour table; the new
+  message-input card colour is fed from a role, so the input bar stays black with its yellow frame.
+- The new upstream screens (filter chips, Feed dialog, thread view, contact picker, contact
+  section) take their colours from the role loader only. They have not had a pass of their own
+  yet.
+
+#### 🌐 Languages
+
+- Every string upstream changed or added that names the app says **白い熊 GNU Jami** again, in
+  all locales.
+
+#### 🔧 Under the hood
+
+- `jami-audio-rtp-diag.patch` is regenerated for upstream's rewritten SRTP read path.
+- All other daemon and contrib patches apply to the new sources unchanged.
+- Contrib libraries that did not move in this sync are still NDK 29 builds, linked into an NDK 30
+  daemon.
+
+### Upstream GNU Jami `2ec1e272..0fc04d09`
+
+#### ⬆️ What comes from upstream
 
 - **Threaded replies** — an optional, per-account setting that groups replies under their root
   message, with a thread view, separate drafts per thread and a slide transition. Off by default.
@@ -684,60 +780,17 @@ next sync.
   bubbles' corners.
 - A Huawei HMS push flavor now exists upstream; this fork still ships the UnifiedPush flavor.
 
-### 🔁 Two of our fixes are now upstream's
-
-- The typing indicator that froze after one bounce (Gerrit 36780) — our copy dropped out.
-- The name-server resolver that replayed a failed DNS lookup forever (Gerrit 36883, daemon
-  `ab2dd626d`) — `jami-namedirectory-reresolve.patch` is retired.
-
-### 🧩 Where the fork deliberately differs from this upstream
-
-- **The daemon still starts with the app process.** Upstream now starts it on the first screen or
-  push, to gate its new device-transfer backup. The fork's watchdog, automation receivers and boot
-  path rely on a running daemon, so the eager start stays; upstream's backup gate is kept.
-- **Connectivity handling stays in the fork's own code** — debounced network settle, reconnect on
-  a path change, the recovery watchdogs. Upstream's new network monitor is not started, since
-  running both would report every change to the daemon twice.
-- **Push wake-up keeps the fork's path** (expiry wake, noise cooldown).
-- **Contact picker:** upstream's redesign, with our “Create new SWARM chat” label. Its rows no
-  longer show presence dots.
-- **Chat-list long-press menu:** upstream's new order, then “Look up name” and “Contact live
-  monitor”.
-
-### 🌌 Wallpaper
-
-- Upstream's release replaced the welcome background — the picture behind the empty conversation
-  pane — with grey-mauve waves. **The starry dark-blue sky is back**, and stays across future
-  syncs.
-
-### 🎨 Look
-
-- Upstream's changed and new night colours are folded into the single colour table; the new
-  message-input card colour is fed from a role, so the input bar stays black with its yellow frame.
-- The new upstream screens (filter chips, Feed dialog, thread view, contact picker, contact
-  section) take their colours from the role loader only. They have not had a pass of their own
-  yet.
-
-### 🌐 Languages
-
-- Every string upstream changed or added that names the app says **白い熊 GNU Jami** again, in
-  all locales.
-
-### 🔧 Under the hood
-
-- `jami-audio-rtp-diag.patch` is regenerated for upstream's rewritten SRTP read path.
-- All other daemon and contrib patches apply to the new sources unchanged.
-- Contrib libraries that did not move in this sync are still NDK 29 builds, linked into an NDK 30
-  daemon.
 
 ---
 
-## `20261023-01+2026-10-23.21-54.g2ec1e272+036` — 2026-11-22
+## 20261023-01+2026-10-23.21-54.g2ec1e272+036 — 2026-11-22
 
 Same upstream base (**20261023-01** at `2ec1e272f`). Two paragraphs of the connectivity help page
 described a state that ended in July; both are corrected, in English, Japanese and Czech.
 
-### 📖 Connectivity help page
+### 白い熊 GNU Jami
+
+#### 📖 Connectivity help page
 
 - **Automatic recovery** said that every account runs on the full DHT by default. It now says what
   the app does: every account rests on the **DHT proxy with push**, the light mode that lets the
@@ -753,7 +806,7 @@ and not walked through on a device before release.
 
 ---
 
-## `20261023-01+2026-10-23.21-54.g2ec1e272+034` — 2026-11-22
+## 20261023-01+2026-10-23.21-54.g2ec1e272+034 — 2026-11-22
 
 Same upstream base (**20261023-01** at `2ec1e272f`). The whole look is rebuilt on one rule set —
 black ground, yellow ink, outlined pills — and **every colour is now a setting**.
@@ -761,7 +814,9 @@ black ground, yellow ink, outlined pills — and **every colour is now a setting
 This build changes how every screen is painted. It was compared in the code, not walked through
 on a device before release; if something looks wrong, `+032` is the build before the change.
 
-### 🎨 Every colour is a role you can set
+### 白い熊 GNU Jami
+
+#### 🎨 Every colour is a role you can set
 
 - **58 new colour roles**, beside the existing per-surface ones, each a swatch row on the
   **白い熊 GNU Jami UI** page in the section of the thing it colours: Foundation, Text, Buttons,
@@ -772,7 +827,7 @@ on a device before release; if something looks wrong, `+032` is the build before
   Screens already open rebuild themselves when you leave the page.
 - The app is dark only now.
 
-### 🔘 Buttons, switches, dialogs
+#### 🔘 Buttons, switches, dialogs
 
 - **Every button is an outlined pill**, never a filled slab. The main action of a block has a
   thick frame and bold label, every other a thin frame; a button that deletes is red.
@@ -781,7 +836,7 @@ on a device before release; if something looks wrong, `+032` is the build before
   darker yellow when off.
 - **Dialogs:** the confirming button is the main pill; a dialog that deletes confirms in red.
 
-### 📋 Menus you can read at a glance
+#### 📋 Menus you can read at a glance
 
 - Every action in a menu is a **full-width pill with its icon**, and the icon is coloured by what
   the row does: call green, message blue, contact cyan, share orange, block magenta, delete red.
@@ -790,12 +845,12 @@ on a device before release; if something looks wrong, `+032` is the build before
   list's action sheet and the member sheet. A long menu opened low on the screen shifts up
   instead of scrolling.
 
-### 📞 Call screen
+#### 📞 Call screen
 
 - Answer, decline, hang-up and the in-call controls are **unfilled rings**. A control that is
   switched on (muted, camera off) turns red instead of filling yellow.
 
-### 🧭 The UI page
+#### 🧭 The UI page
 
 - **App settings** is the first, thick pill.
 - A **chip index** under it: tap a chip to unfold its section and jump there; long-press and drag
@@ -805,23 +860,25 @@ on a device before release; if something looks wrong, `+032` is the build before
 - Rows have icons; actions are pills that hug their label; a switch and its explanation share a
   thin rule down the left.
 
-### ⚙️ Settings lists
+#### ⚙️ Settings lists
 
 - The icons of the app's settings and account-settings rows are coloured by what the row does.
 
-### Not covered
+#### Not covered
 
 - The Android TV screens are left as upstream draws them.
 
 ---
 
-## `20261023-01+2026-10-23.21-54.g2ec1e272+032` — 2026-11-22
+## 20261023-01+2026-10-23.21-54.g2ec1e272+032 — 2026-11-22
 
 Same upstream base (**20261023-01** at `2ec1e272f`). Sent files now tell you what happened to
 them, the automation bridge can accept and track a file on a phone nobody touches, and a leak that
 kept every old screen in memory is closed.
 
-### 📎 Sent files: you can see the bytes leave
+### 白い熊 GNU Jami
+
+#### 📎 Sent files: you can see the bytes leave
 
 - The blue “sent” marker only ever meant that the file *message* was fetched; the bytes are pulled
   by the receiver afterwards, and stock shows the sender nothing about that. The sent-file bubble
@@ -833,7 +890,7 @@ kept every old screen in memory is closed.
 - The byte count comes from a new daemon patch, `patches/jami-outgoing-transfer-progress.patch`:
   the daemon announces the start of a pull to the sending side and serves the running count.
 
-### 🤖 Automation bridge, version 4
+#### 🤖 Automation bridge, version 4
 
 - **`bridge_accept_file` works on a phone nobody opens.** It used to need the message loaded in the
   app's own UI model, which a headless phone does not have after a restart — the accept answered
@@ -845,7 +902,7 @@ kept every old screen in memory is closed.
 - The sending phone's journal now also gets a `TRANSFER_ONGOING` file-state event when a peer
   starts pulling.
 
-### 🧠 Memory
+#### 🧠 Memory
 
 - **Leak fixed:** the accessibility manager kept a listener from every home screen ever created,
   and with it the whole screen — seven Activity objects for one live screen after a week. The
@@ -854,32 +911,34 @@ kept every old screen in memory is closed.
   `diag/memory-log.txt` with total, native, Java and graphics memory, the thread count, the live
   screens and any destroyed screen that is still held, named by class.
 
-### 🛟 Watchdog
+#### 🛟 Watchdog
 
 - A “not receiving” verdict on an account is now withdrawn by anything that arrives after it, even
   while the accounts sleep. Before, such an account could wake still marked red and be escalated to
   a full proxy cycle although it had just received.
 
-### 🎨 Settings and texts
+#### 🎨 Settings and texts
 
 - Every row on the 白い熊 settings pages that does something when tapped is now an outlined pill;
   the main action of a block has the thick frame.
 - The hexagon's long-press tooltip and its help paragraph described the shapes the wrong way round.
   Corrected in English, Japanese and Czech: **filled = DHT proxy, hollow = full DHT**.
 
-### 🩺 Diagnostic files
+#### 🩺 Diagnostic files
 
 - No diagnostic file is named `*.log` any more — EMUI's nightly clean-up deletes those. The
   watchdog incidents file is `watchdog-incidents.txt`; old files are renamed on start.
 
 ---
 
-## `20261023-01+2026-10-23.21-54.g2ec1e272+026` — 2026-11-03
+## 20261023-01+2026-10-23.21-54.g2ec1e272+026 — 2026-11-03
 
 Same upstream base (**20261023-01** at `2ec1e272f`). Diagnostics get one home for their files,
 Export and Purge, and a cleaner page.
 
-### 🩺 Diagnostic files: one directory, Export and Purge
+### 白い熊 GNU Jami
+
+#### 🩺 Diagnostic files: one directory, Export and Purge
 
 - Every diagnostic file now lives in `/sdcard/Android/data/shiroikuma.jami/files/diag/`, readable
   over adb: the recovery log, watchdog incidents, both data-usage logs, the presence map — and the
@@ -893,7 +952,7 @@ Export and Purge, and a cleaner page.
 - **Purge diagnostic data** first lists each kind of file with its count, size and time span, then
   each day with its span, then the total — and deletes only on **Delete forever**.
 
-### 🎨 A tighter, gold-on-black Diagnostics page
+#### 🎨 A tighter, gold-on-black Diagnostics page
 
 - Minimal spacing; sub-headings underlined with their switches indented beneath them.
 - Each switch is a block: a bold label, its log tag in bold monospace with where the lines go, and
@@ -902,12 +961,14 @@ Export and Purge, and a cleaner page.
 
 ---
 
-## `20261023-01+2026-10-23.21-54.g2ec1e272+023` — 2026-11-02
+## 20261023-01+2026-10-23.21-54.g2ec1e272+023 — 2026-11-02
 
 Same upstream base (**20261023-01** at `2ec1e272f`). One fix: messages that arrive late keep their
 right place in the chat.
 
-### 🔀 Late messages no longer stay at the bottom of the chat
+### 白い熊 GNU Jami
+
+#### 🔀 Late messages no longer stay at the bottom of the chat
 
 - After a connection gap, a contact's late messages were shown as the newest ones, and messages
   you sent afterwards landed **above** them; only restarting Jami put them in order. The daemon
@@ -918,13 +979,15 @@ right place in the chat.
 
 ---
 
-## `20261023-01+2026-10-23.21-54.g2ec1e272+022` — 2026-11-01
+## 20261023-01+2026-10-23.21-54.g2ec1e272+022 — 2026-11-01
 
 Same upstream base (**20261023-01** at `2ec1e272f`). A fix for conversations that would not open
 and messages that were silently lost, the bridge's wake on send, a quieter watchdog for quiet
 accounts, and every diagnostic moved behind a switch.
 
-### 🧊 Conversations open again, sent messages are no longer lost
+### 白い熊 GNU Jami
+
+#### 🧊 Conversations open again, sent messages are no longer lost
 
 - In a large chat (one had 5,621 messages) with many replies, Jami asked the daemon for the full
   history once **per quoted message it had not loaded yet** — hundreds of requests, each holding a
@@ -933,20 +996,20 @@ accounts, and every diagnostic moved behind a switch.
   one such request per conversation runs at a time; the same startup issues 3 instead of 698, and a
   conversation opens in tens of milliseconds. Filed upstream as Gerrit change 36891.
 
-### 🤖 Bridge
+#### 🤖 Bridge
 
 - A message the bridge sends from a sleeping account now wakes the accounts first and keeps them up
   for 90 s, so it is delivered within about a second instead of at the next unrelated wake-up.
   `bridge_wake` and `bridge_keep_awake` are available but not needed.
 - Messages the daemon re-reports without an actual edit are no longer recorded as edits.
 
-### 📶 Watchdog
+#### 📶 Watchdog
 
 - A push addressed to an account's own key now counts as proof that the account is receiving. A
   quiet account whose contacts were offline was being called "not receiving" and had its proxy
   cycled again and again, although its own key was receiving pushes.
 
-### 🩺 Diagnostics
+#### 🩺 Diagnostics
 
 - **Settings → Diagnostics**: every diagnostic, native and app-side, behind its own switch, grouped
   in sub-sections, all **off by default** and free while off; a switch takes effect within 3 s.
@@ -955,13 +1018,15 @@ accounts, and every diagnostic moved behind a switch.
 
 ---
 
-## `20261023-01+2026-10-23.21-54.g2ec1e272+008` — 2026-10-31
+## 20261023-01+2026-10-23.21-54.g2ec1e272+008 — 2026-10-31
 
 Same upstream base as `+001` (**20261023-01** at `2ec1e272f`). A bot bridge for 白い熊 自由作業盤,
 a fix for name search, a fix for chats between your own accounts on one phone, and the invitation
 screens in the theme.
 
-### 🤖 A bridge for 白い熊 自由作業盤
+### 白い熊 GNU Jami
+
+#### 🤖 A bridge for 白い熊 自由作業盤
 
 - New `bridge_*` methods on the caller-verified automation door: list accounts and conversations
   (title, members, roles), **watch** a conversation, catch up on its events, **send text** with a
@@ -973,14 +1038,14 @@ screens in the theme.
   conversation goes into a journal and out as a live broadcast to the one signed 自由作業盤 app.
   Conversations that are not watched never leave Jami.
 
-### 🔎 Name search works again after a bad start
+#### 🔎 Name search works again after a bad start
 
 - When Jami started before the network was usable, every name search failed instantly — even
   your own name — until the app was restarted. The daemon looked the name server up once and
   replayed that failure forever. A search that gets no answer now makes the next one look the
   server up again. Filed upstream as Gerrit change 36883.
 
-### 🔗 Your own accounts can reach each other again
+#### 🔗 Your own accounts can reach each other again
 
 - Messages between two accounts on the same phone never arrived, and accepting an invitation
   from one of your own accounts stayed on "Downloading conversation from peer". Our own July
@@ -992,7 +1057,7 @@ screens in the theme.
   to one of your own accounts is stuck — no network recovery can help there, and it made things
   worse.
 
-### 🎨 Invitations in the theme
+#### 🎨 Invitations in the theme
 
 - The "Invitations received" card, its list and the Block / Decline / Accept bar are black with
   yellow text and borders instead of light blue and green. Their colours are settable under
@@ -1000,14 +1065,16 @@ screens in the theme.
 
 ---
 
-## `20261023-01+2026-10-23.21-54.g2ec1e272+001` — 2026-10-27
+## 20261023-01+2026-10-23.21-54.g2ec1e272+001 — 2026-10-27
 
 Rebased onto upstream **20261023-01** at `2ec1e272f` (16 app commits), with a new daemon
 (`1c057cc2` → `a39cf186`, 82 commits). A fix for the typing indicator, a fix for swiping in the
 media viewer, and our native patches carried onto the new dhtnet. The build counter restarts at
 `+001` because upstream's version moved (versionCode 506 × 10000).
 
-### 💬 Typing indicator animates again
+### 白い熊 GNU Jami
+
+#### 💬 Typing indicator animates again
 
 - When the other person is typing, the three dots **bounce continuously** again. Since an August build
   they played one bounce and then sat frozen, or flickered between frozen dots and
@@ -1020,7 +1087,7 @@ media viewer, and our native patches carried onto the new dhtnet. The build coun
   is on screen and the conversation is visible. Leaving the chat, scrolling the row away or
   backgrounding the app stops it, so the leak stays fixed.
 
-### 🖼 Swiping in the media viewer works again
+#### 🖼 Swiping in the media viewer works again
 
 - In the full-screen viewer, swiping had stopped moving to the next picture — it stayed on the
   one you tapped. Upstream's fix for a loading deadlock stopped asking the daemon for each file's
@@ -1029,7 +1096,19 @@ media viewer, and our native patches carried onto the new dhtnet. The build coun
   candidate's state itself, in the background, before building the set. The same-direction scope
   and the swipe-down behaviour are unchanged.
 
-### 📶 From upstream 20261023-01
+#### 🔧 Native patches
+
+- All nine of our dhtnet patches were regenerated for the new dhtnet `818ed67e`, which made the
+  UPnP mapping wait configurable. Our **UPnP circuit breaker** keeps working on top of it, and no
+  longer counts a miss in upstream's new "use only mappings already open" mode (used for call
+  handover) as a router failure — that would have tripped it on every handover.
+- The daemon's own patches (SIP log level, current-CRL-only, trust-request confirm-once, swarm
+  redial backoff, absent-device de-listing, DHT client mode, audio diagnostics, capture-silence
+  fallback, import APIs) all carried over unchanged.
+
+### Upstream GNU Jami `f0de9b4c..2ec1e272`
+
+#### 📶 From upstream 20261023-01
 
 - **Calls survive a network change** — Wi-Fi to cellular and back: the app follows the default
   network and tells the daemon when its addresses change, so a running call moves to the new
@@ -1049,25 +1128,18 @@ media viewer, and our native patches carried onto the new dhtnet. The build coun
   away from a member gone offline, recovering a swarm with nothing left to track, merge-order
   fixes), SIP handover and re-INVITE fixes, a refreshed CA certificate bundle.
 
-### 🔧 Native patches
-
-- All nine of our dhtnet patches were regenerated for the new dhtnet `818ed67e`, which made the
-  UPnP mapping wait configurable. Our **UPnP circuit breaker** keeps working on top of it, and no
-  longer counts a miss in upstream's new "use only mappings already open" mode (used for call
-  handover) as a router failure — that would have tripped it on every handover.
-- The daemon's own patches (SIP log level, current-CRL-only, trust-request confirm-once, swarm
-  redial backoff, absent-device de-listing, DHT client mode, audio diagnostics, capture-silence
-  fallback, import APIs) all carried over unchanged.
 
 ---
 
-## `20260925-01+2026-10-18.01-53.gf0de9b4c+006` — 2026-10-20
+## 20260925-01+2026-10-18.01-53.gf0de9b4c+006 — 2026-10-20
 
 Decline an incoming call with a predefined message. Same base as `+005` — upstream
 **20260925-01** at `f0de9b4c9`; the `daemon` submodule gitlink did not move (`1c057cc2`), so the
 native side is unchanged.
 
-### 💬 Decline with a message
+### 白い熊 GNU Jami
+
+#### 💬 Decline with a message
 
 - **On the incoming-call screen**, a new **Message** circle (メッセージ / Zpráva) sits beside
   **Silence**, directly above Accept; Silence, Decline and Accept are unchanged. One tap silences
@@ -1096,7 +1168,7 @@ native side is unchanged.
 
 ---
 
-## `20260925-01+2026-10-18.01-53.gf0de9b4c+005` — 2026-10-20
+## 20260925-01+2026-10-18.01-53.gf0de9b4c+005 — 2026-10-20
 
 Forward a whole series of pictures in one go, on upstream's fix for a file-acceptance freeze.
 Rebased onto upstream **20260925-01** at `f0de9b4c9` (three new commits; upstream's version
@@ -1104,7 +1176,9 @@ number did not change, so the build counter carries on from the unreleased `+002
 than restarting — a `+001` would have had a lower version code than the build already installed).
 The `daemon` submodule gitlink did not move (`1c057cc2`), so the native side is unchanged.
 
-### 🖼 Select several messages and forward them at once
+### 白い熊 GNU Jami
+
+#### 🖼 Select several messages and forward them at once
 
 - The long-press menu of a text, picture, video, voice message or completed file gets a new item,
   **複数選択** (Select messages / Vybrat zprávy). It starts a select mode with that message
@@ -1121,7 +1195,9 @@ The `daemon` submodule gitlink did not move (`1c057cc2`), so the native side is 
   files sequentially (so they keep their order, and one failure no longer stops the rest), and a
   text item that rides along with files reaches the composer instead of being dropped.
 
-### 🧬 Upstream since `1fb1959e6`
+### Upstream GNU Jami `1fb1959e..f0de9b4c`
+
+#### 🧬 Upstream since `1fb1959e6`
 
 - **File transfer:** accepting a file — from the chat or its notification — no longer calls the
   daemon's `downloadFile()` on the main thread, where a conversation with a large history could
@@ -1133,7 +1209,7 @@ The `daemon` submodule gitlink did not move (`1c057cc2`), so the native side is 
 
 ---
 
-## `20260925-01+2026-10-07.17-04.g1fb1959e+001` — 2026-10-11
+## 20260925-01+2026-10-07.17-04.g1fb1959e+001 — 2026-10-11
 
 Rebased onto upstream **20260925-01** (`1fb1959e6`), with the creation of a new swarm chat
 repaired at both ends: the crash behind it, and the sheet that hid its button. The `daemon`
@@ -1141,7 +1217,9 @@ submodule gitlink **moved** (`ce493889` → `1c057cc2`), so the whole native sid
 the patched contrib packages — was rebuilt from source, and every fork patch was re-verified
 against it.
 
-### 👥 Creating a swarm chat works again
+### 白い熊 GNU Jami
+
+#### 👥 Creating a swarm chat works again
 
 **The crash.** Tapping the create button in the new-swarm sheet did nothing visible — the app
 quietly crashed a background thread instead. The daemon announced the new conversation through
@@ -1157,7 +1235,17 @@ and when it is creating a new swarm, the button reads **“Create new SWARM chat
 Vytvořit nový SWARM chat). When the same picker is used to add members to an existing chat, it
 keeps “Select contacts”.
 
-### 🧬 Upstream 20260925-01
+#### 🔧 Fork patches carried forward
+
+- `patches/jami-delist-absent-devices.patch` regenerated: upstream's “keep tracked device sets
+  current” moved the device-offline handling into a new branch, and our absent-device de-listing
+  (`SK-ABSENTNODE`) now sits inside it. Its behaviour is unchanged.
+- Every other daemon and contrib patch (pjproject ×2, OpenDHT ×5, dhtnet ×9, plus the
+  daemon-source patches) applied cleanly to the new sources unchanged.
+
+### Upstream GNU Jami `3c0b6ad1..1fb1959e`
+
+#### 🧬 Upstream 20260925-01
 
 - **Daemon (34 commits):** OpenDHT 4.4.1; a newer pjproject; libarchive built without crypto;
   swarm hardening — device certificates verified against member keys, conversation ids and
@@ -1168,24 +1256,19 @@ keeps “Select contacts”.
 - **Client:** the collaborative-document editor gains font and size choices, a reorganised
   formatting toolbar and the document's own name in its title.
 
-### 🔧 Fork patches carried forward
-
-- `patches/jami-delist-absent-devices.patch` regenerated: upstream's “keep tracked device sets
-  current” moved the device-offline handling into a new branch, and our absent-device de-listing
-  (`SK-ABSENTNODE`) now sits inside it. Its behaviour is unchanged.
-- Every other daemon and contrib patch (pjproject ×2, OpenDHT ×5, dhtnet ×9, plus the
-  daemon-source patches) applied cleanly to the new sources unchanged.
 
 ---
 
-## `20260904-01+2026-09-08.19-39.g3c0b6ad1+020` — 2026-10-08
+## 20260904-01+2026-09-08.19-39.g3c0b6ad1+020 — 2026-10-08
 
 A real incoming-call screen, and the end of a push outage the app inflicted on itself. Builds
 `+018` and `+019` carried the push-leg repairs and were never released, so they are folded in
 here. The `daemon` submodule gitlink did not move, so the native side is byte-for-byte what `+014`
 shipped.
 
-### 📞 A full-screen incoming-call screen, with a Silence button
+### 白い熊 GNU Jami
+
+#### 📞 A full-screen incoming-call screen, with a Silence button
 
 Until now an incoming call arrived as a notification and nothing else. The reflex explanation —
 a missing permission, a missing full-screen intent, a missing lock-screen flag — was wrong on
@@ -1213,7 +1296,7 @@ notification channel, not from the audio layer, and a channel's vibration cannot
 the channel exists. So a silenced call is quietly re-posted on a non-vibrating twin channel, in
 place, under the same notification the call's foreground service is already holding.
 
-### 🔑 A failed token re-fetch no longer kills push for two days
+#### 🔑 A failed token re-fetch no longer kills push for two days
 
 **The fault.** The repeat-wedge remedy deleted the FCM token and fetched a new one. It had to
 delete first — Firebase has no "replace", and asking for a token hands back the one you already
@@ -1243,13 +1326,15 @@ streaming mode rather than making anyone wait out the standing watch.
 
 ---
 
-## `20260904-01+2026-09-08.19-39.g3c0b6ad1+017` — 2026-09-15
+## 20260904-01+2026-09-08.19-39.g3c0b6ad1+017 — 2026-09-15
 
 One fault, one remedy, and the remedy in two places — automatic and manual. Builds `+015` and
 `+016` were sizing passes on the new control and were never released. The `daemon` submodule
 gitlink did not move, so the native side is byte-for-byte what `+014` shipped.
 
-### 🔌 The watchdog now switches the accounts off and on
+### 白い熊 GNU Jami
+
+#### 🔌 The watchdog now switches the accounts off and on
 
 **The fault.** For three days the four accounts on one phone refused each other's device
 certificates — `[TLS-SOCKET] Refusing peer certificate`, nothing delivered between 白い熊's own
@@ -1281,7 +1366,7 @@ And the crash-safe re-register ledger is marked exactly as `reconnectOne` marks 
 `sendRegister(false)` persists `ACCOUNT_ENABLE` and a process death inside the window would
 otherwise leave accounts disabled on disk.
 
-### ⚫ A per-account on/off dot in the connection dashboard
+#### ⚫ A per-account on/off dot in the connection dashboard
 
 Beside each account's ⚡, a 36dp dot: tap to switch that account off, tap again to switch it back
 on, with a flash naming which — in all three locales, like the rest of the dashboard.
@@ -1302,7 +1387,7 @@ slot, not a re-mapped one.
 
 ---
 
-## `20260904-01+2026-09-08.19-39.g3c0b6ad1+014` — 2026-09-15
+## 20260904-01+2026-09-08.19-39.g3c0b6ad1+014 — 2026-09-15
 
 Two connectivity fixes, both found by measurement rather than by reading, and both about the same
 distinction: telling a real failure apart from an account that is merely quiet. Builds `+010`
@@ -1310,7 +1395,9 @@ through `+013` were diagnostic and experimental steps toward these and were neve
 code below is the whole delta from `+009`. The `daemon` submodule gitlink did not move, so the
 native side is byte-for-byte what `+009` shipped.
 
-### 📨 A sleeping account no longer starves for want of a wake-up
+### 白い熊 GNU Jami
+
+#### 📨 A sleeping account no longer starves for want of a wake-up
 
 **The bug.** With the background battery optimization on, every account is deactivated when the app
 is backgrounded. A deactivated client does not fetch, so the values on its own DHT key age out, so
@@ -1337,7 +1424,7 @@ because the fetch it exists to permit took 3–88 s across the trials.
 the asleep count collapsing 4 → 0 on a single restore. Two days of ordinary use since: 17 expiry
 wakes, and hourly data unchanged at 0.6–2.4 MiB/h — the fix costs nothing measurable.
 
-### 🔴 The account dot now means a concluded wedge, not a suspicion
+#### 🔴 The account dot now means a concluded wedge, not a suspicion
 
 `accountVerifiedDeaf()` read `strikes > 0`, so a **single** unanswered presence probe turned an
 account's dot red. That is precisely the evidence the recovery path discards — it requires a second
@@ -1358,7 +1445,7 @@ The per-account proxy-delivery evidence is now also consulted **before** the pro
 after one has failed, so a quiet-but-alive account never collects the strike nor pays for the
 resubscribe it triggers.
 
-### 🔬 `SK-WAKE` — the push→restore path is observable at last
+#### 🔬 `SK-WAKE` — the push→restore path is observable at last
 
 Every decision on that path is written to the **persistent** recovery log: what the proxy actually
 sent (`pt`, id count, whether `exp` is set, the full key set), how it was classified, which branch
@@ -1374,13 +1461,35 @@ above survived as long as they did.
 
 ---
 
-## `20260904-01+2026-09-08.19-39.g3c0b6ad1+009` — 2026-09-11
+## 20260904-01+2026-09-08.19-39.g3c0b6ad1+009 — 2026-09-11
 
 An upstream-sync release, and nothing else. The fork's own code is **unchanged from `+008`** — no
 feature, no fix, no behaviour change. What moved is the upstream commit our stack is rebased on, and
 therefore the base pin in the version string: `ge3d1d428` (2026-09-04) → `g3c0b6ad1` (2026-09-08).
 
-### 🔄 Rebased onto upstream `3c0b6ad1`
+### 白い熊 GNU Jami
+
+#### 🧊 Identical native code
+
+The `daemon` submodule gitlink did not move (`ce493889c` before and after), so the C++ daemon and
+every contrib package — our patched `pjproject`, `opendht` and `dhtnet` among them — are byte-for-byte
+what `+008` shipped. Nothing was re-extracted and nothing recompiled; the patch-set checksum gate saw
+unchanged patches *and* unchanged upstream package versions and correctly did nothing.
+
+#### 🔢 Version bookkeeping
+
+`upstreamVersionName` is still `20260904-01`, so the build counter **did not reset** — it advanced
+8 → 9, exactly as the pin/counter split requires. The pin orders releases by the upstream commit they
+sit on; the counter guarantees `versionCode` never goes backwards. Only the pin moved here.
+
+---
+
+**Asset:** `shiroikuma-jami_20260904-01+2026-09-08.19-39.g3c0b6ad1+009_arm64-v8a.apk` — `arm64-v8a`,
+`withUnifiedPush` flavour, signed release. Installs over `+008` in place; no uninstall needed.
+
+### Upstream GNU Jami `e3d1d428..3c0b6ad1`
+
+#### 🔄 Rebased onto upstream `3c0b6ad1`
 
 Upstream advanced by exactly one commit, *docker: make cargo usable by any build uid*. It repairs
 their **containerised build images**: `CARGO_HOME` pointed at the toolchain install
@@ -1398,32 +1507,17 @@ other file.
 
 All 479 of our commits replayed onto the new base with **zero conflicts**.
 
-### 🧊 Identical native code
-
-The `daemon` submodule gitlink did not move (`ce493889c` before and after), so the C++ daemon and
-every contrib package — our patched `pjproject`, `opendht` and `dhtnet` among them — are byte-for-byte
-what `+008` shipped. Nothing was re-extracted and nothing recompiled; the patch-set checksum gate saw
-unchanged patches *and* unchanged upstream package versions and correctly did nothing.
-
-### 🔢 Version bookkeeping
-
-`upstreamVersionName` is still `20260904-01`, so the build counter **did not reset** — it advanced
-8 → 9, exactly as the pin/counter split requires. The pin orders releases by the upstream commit they
-sit on; the counter guarantees `versionCode` never goes backwards. Only the pin moved here.
 
 ---
 
-**Asset:** `shiroikuma-jami_20260904-01+2026-09-08.19-39.g3c0b6ad1+009_arm64-v8a.apk` — `arm64-v8a`,
-`withUnifiedPush` flavour, signed release. Installs over `+008` in place; no uninstall needed.
-
----
-
-## `20260904-01+2026-09-04.22-30.ge3d1d428+008` — 2026-09-11
+## 20260904-01+2026-09-04.22-30.ge3d1d428+008 — 2026-09-11
 
 Same upstream base as `+002` — no rebase, a pure fork delta. One day's work, all of it traced back
 from a single report: *"something is regularly switching all of my accounts offline."*
 
-### 🔌 The watchdog was the one switching them off
+### 白い熊 GNU Jami
+
+#### 🔌 The watchdog was the one switching them off
 
 The uniform-wedge detector had exactly one way to acquit a quiet night — *a real push landed N
 seconds ago* — and on a handset with **no push backend installed at all** that acquittal is
@@ -1450,7 +1544,7 @@ Two fixes:
   It now acts once the state has stood for two minutes regardless, throttled so it cannot loop, and
   records an incident.
 
-### 📣 A phone that cannot receive push now says so, loudly
+#### 📣 A phone that cannot receive push now says so, loudly
 
 The condition was completely silent: the only trace was a log line EMUI drops in release builds,
 and the UI's response was to **hide** the "Push notifications" row — the state announced itself by
@@ -1464,7 +1558,7 @@ dashboard's push row red with the reason instead of a bare "no endpoint", and ca
 token appears. It is dismissible and separately silenceable, so choosing to run without Play
 Services is not punished.
 
-### ⚡ Push engages the moment a provider appears
+#### ⚡ Push engages the moment a provider appears
 
 A token arriving while the adaptive no-push fallback is streaming used to wait out the full
 30-minute probe cadence before being registered. On the day microG was installed the startup probe
@@ -1472,7 +1566,7 @@ ran at 10:15:40 and Firebase answered at 10:15:40.718 — a **0.7-second race th
 of streaming with a perfectly good token sitting unregistered. The exit is now taken as soon as the
 token arrives, provided the deliberate streaming hold has already expired.
 
-### 🗂 Backup categories regrouped around what they are
+#### 🗂 Backup categories regrouped around what they are
 
 The 保存復元 categories had been drawn around preference *files* rather than concepts, and it
 showed. "UI behaviour" was not a concept at all — it was the leftovers of one store after the
@@ -1495,7 +1589,7 @@ Verified against the installed build rather than the source: the category listin
 ids with `ui` gone and `connectivity` on, a full backup run produced `connectivity.json` in the
 archive, and both companion apps were updated in step.
 
-### 🌐 Exported labels follow the app's chosen language
+#### 🌐 Exported labels follow the app's chosen language
 
 Android's per-app locale does not reach the application context below API 33 — the compatibility
 layer wraps *activity* contexts only. So the category labels this app publishes to other apps were
@@ -1504,7 +1598,7 @@ follow the choice and this one listing would not. Now they resolve against the c
 
 ---
 
-## `20260904-01+2026-09-04.22-30.ge3d1d428+002` — 2026-09-08
+## 20260904-01+2026-09-04.22-30.ge3d1d428+002 — 2026-09-08
 
 A downstream fork of [GNU Jami](https://github.com/savoirfairelinux/jami-client-android) for Android. Installs **side-by-side** with official Jami (app id `shiroikuma.jami`, label 白い熊 GNU Jami). Everything below is built on top of stock.
 
@@ -1512,21 +1606,13 @@ The first release on a new upstream base: **`20260807-01` → `20260904-01`**, 3
 
 ---
 
-### 🔄 New upstream base — what arrives with it
+### 白い熊 GNU Jami
 
-Upstream's own work in this window, none of it ours:
-
-- **Answering a call could kill the whole process.** A `CallStyle` notification was handed to the notification service asynchronously, and by the time it ran the service record could already be gone — `CannotPostForegroundServiceNotificationException`, process dead. Fixed upstream.
-- **A concurrency bug in call notifications.** `manageCallNotification()` is reached from two threads and mutated a plain `LinkedHashMap` with no synchronisation; removing and re-adding an entry to reorder it left the map momentarily empty, and a concurrent reader could act on that. Start and stop are now serialised.
-- **A file-transfer overhaul** — transfers are hydrated before listeners are notified so locally stored files are not auto-accepted, unavailable conversations retry with bounded backoff, and manual retry is consistent on phone and TV.
-- **The file card was rebuilt**: the separate download button is gone and the file icon itself is now the download button, with an inline progress bar.
-- **Collaborative documents**, a substantial new feature — a bundled editor, a documents list per conversation, version history, and documents appearing in the chat. This fork's colour system does not know about it yet, so those screens render in stock colours for now.
-
-### ✅ One of our fixes landed upstream by itself
+#### ✅ One of our fixes landed upstream by itself
 
 The outgoing file card's overflow fix — anchoring `fileInfoLayout` to the parent so a long filename cannot escape the card — is now **upstream's own behaviour**, arrived at independently while they rebuilt that layout. Our commit for it was dropped from the stack during the rebase because it had become a no-op. That is the second of our fixes to be made redundant this way, and the right outcome every time.
 
-### 🎨 Three new colour defaults
+#### 🎨 Three new colour defaults
 
 | Setting | Was | Now |
 | --- | --- | --- |
@@ -1538,13 +1624,13 @@ The two status roles needed more than a new value. They were **gated on having b
 
 That gate was deliberate, and its purpose was to preserve the stock look until asked. Wanting real defaults supersedes it — the point of a default is to be what you see before touching anything. A colour picked by hand still wins, exactly as before.
 
-### 🔧 The file icon keeps its settable colour
+#### 🔧 The file icon keeps its settable colour
 
 Upstream deleted the view that the **`FILE_ARROW`** role tinted. Rather than let the role quietly die with it, it follows the arrow to its new home on the file icon itself — same glyph, same colour, still settable. Both it and upstream's own value are `#FFFF00` here, so an unset role looks exactly as it did.
 
 The card's theming was re-derived onto upstream's new structure at the same time: no runtime tint on the icon background, so the authored black square with its yellow border shows through, and none on the card, so the authored yellow stroke survives. Upstream's icon is otherwise left alone — this fork used to force a paperclip there, and that would now destroy the download affordance.
 
-### 🧩 Two opendht patches re-derived for 4.4.0 — one of them upstreamed itself
+#### 🧩 Two opendht patches re-derived for 4.4.0 — one of them upstreamed itself
 
 The daemon moves opendht `4.3.1 → 4.4.0`, dhtnet to a new commit, and pjproject to a new commit. Both of our opendht patches lost a hunk.
 
@@ -1552,7 +1638,7 @@ The interesting one is the **push-refetch hardening**. Half of that patch — re
 
 Why it matters: that sweep is what a failed fetch used to turn into *every contact going offline at once* from a single network blip — and this fork's watchdog reads exactly that signal to decide whether the connection is wedged.
 
-### 🛠 Two build failures that will never cost a build again
+#### 🛠 Two build failures that will never cost a build again
 
 Both are now fixed in the canonical build block rather than in a scratch copy, so the next sync inherits them.
 
@@ -1560,8 +1646,21 @@ Both are now fixed in the canonical build block rather than in a scratch copy, s
 
 **A guard on a patch that creates a file must check the file.** One patch here adds a new source file, and that file is untracked in the daemon submodule — so its two halves drift apart in either direction. An upstream sync needs a hard reset for the submodule to advance, which reverts the tracked half and leaves the new file behind; remove the file alone and the mirror image happens, where the marker survives, the guard skips the patch, and the build dies on a missing include. The guard now tests both halves and heals a half-applied tree before re-applying.
 
-### 🏗 Build
+#### 🏗 Build
 
 Built on upstream `e3d1d428c` (`20260904-01`, versionCode 504) — a new base, so the build counter restarts at `+002` while `versionCode` continues upward at `5040002`. `arm64-v8a`, `withUnifiedPush` flavour, signed release APK. The daemon submodule gitlink remains pinned to upstream.
 
 Upstream's build now requires **Node.js and npm** for the collaborative editor's bundle, and moves to Gradle 9.7 with AGP 9.4.0-rc01. Both were verified against this fork's own build constraints, including the legacy-DSL setting the protobuf plugin still forces.
+
+### Upstream GNU Jami `e3d1d428`
+
+#### 🔄 New upstream base — what arrives with it
+
+Upstream's own work in this window, none of it ours:
+
+- **Answering a call could kill the whole process.** A `CallStyle` notification was handed to the notification service asynchronously, and by the time it ran the service record could already be gone — `CannotPostForegroundServiceNotificationException`, process dead. Fixed upstream.
+- **A concurrency bug in call notifications.** `manageCallNotification()` is reached from two threads and mutated a plain `LinkedHashMap` with no synchronisation; removing and re-adding an entry to reorder it left the map momentarily empty, and a concurrent reader could act on that. Start and stop are now serialised.
+- **A file-transfer overhaul** — transfers are hydrated before listeners are notified so locally stored files are not auto-accepted, unavailable conversations retry with bounded backoff, and manual retry is consistent on phone and TV.
+- **The file card was rebuilt**: the separate download button is gone and the file icon itself is now the download button, with an inline progress bar.
+- **Collaborative documents**, a substantial new feature — a bundled editor, a documents list per conversation, version history, and documents appearing in the chat. This fork's colour system does not know about it yet, so those screens render in stock colours for now.
+
