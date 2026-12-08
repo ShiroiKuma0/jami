@@ -106,11 +106,15 @@ android {
             else -> "+g$upstreamBaseSha"
         }
 
-        versionCode = upstreamVersionCode * 10000 + shiroikumaBuild
-        // The tail is zero-padded to three digits so builds sort correctly by name; versionCode
-        // keeps the plain integer.
-        versionName = upstreamVersionName + upstreamPin +
-            (if (shiroikumaBuild > 0) "+" + "%03d".format(shiroikumaBuild) else "")
+        // The version code is the fork's own plain number, FORK_VERSION_CODE in
+        // shiroikuma-build.txt, raised by one per build by build-shiroikuma.sh and passed here as
+        // -PforkVersionCode. Nothing computes it any more (2026-12-08); upstreamVersionCode stays
+        // only as upstream's literal.
+        versionCode = (project.findProperty("forkVersionCode") as String?)?.toIntOrNull()
+            ?: upstreamVersionCode
+        // The tail is zero-padded to three digits so builds sort correctly by name; +000 is the
+        // first build on a new upstream base.
+        versionName = upstreamVersionName + upstreamPin + "+" + "%03d".format(shiroikumaBuild)
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         externalNativeBuild {
             cmake {
