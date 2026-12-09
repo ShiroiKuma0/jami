@@ -84,7 +84,13 @@ r bash -c "grep -q -- '--without-idn --without-brotli' daemon/contrib/src/gnutls
 # NOT touched by our $(APPLY) edits, so they are safe to hash (hashing the whole rules.mak would
 # re-extract on every build, because this block appends to it after the gate has run).
 sk_sum() { cat "$@" 2>/dev/null | md5sum | cut -d" " -f1; }
-sk_ver() { grep -hE '^[A-Z0-9_]+_VERSION[[:space:]]*:=' "daemon/contrib/src/$1/rules.mak" 2>/dev/null; }
+# THE SUM COVERS UPSTREAM'S WHOLE PACKAGE DIRECTORY (2026-12-09), not only its version lines. The
+# 20261208-01 daemon added contrib/src/pjproject/0005-sdp-limits.patch and one $(APPLY) line and
+# moved no *_VERSION: the version-line hash passed, and pjproject would have stayed a tree without
+# upstream's new patch. `git rev-parse HEAD:contrib/src/<pkg>` is the hash of the COMMITTED
+# directory — rules.mak, upstream's patches, the checksums — and is blind to what this block
+# appends to the working tree, which is why the whole rules.mak could not be hashed as a file.
+sk_ver() { git -C daemon rev-parse "HEAD:contrib/src/$1" 2>/dev/null; }
 # A RE-EXTRACT IS NOT ENOUGH ON ITS OWN (2026-09-06, the 20260904-01 sync). The package's OLD
 # headers are still sitting in the contrib INSTALL PREFIX, and every contrib compile line puts
 # `-I<prefix>/include` BEFORE the package's own `-I../include`. So a bumped package compiles
@@ -124,8 +130,31 @@ sk_gate() {  # $1=pkg, rest=patch files
     # against the old header unless dhtnet is rebuilt too. Dropping its stamp is enough: the
     # rebuild runs in the existing tree and recompiles what includes the reinstalled headers.
     [ "$pkg" = opendht ] && rm -f "$d/.dhtnet"
+    # The same holds for pjproject, whose pjnath headers and config dhtnet compiles against.
+    [ "$pkg" = pjproject ] && rm -f "$d/.dhtnet"
   fi
 }
+# THE PACKAGES WE DO NOT PATCH (2026-12-09). Contrib rebuilds a package when its tarball changes,
+# never when its rules.mak does. The 20261208-01 daemon added --enable-dtls-srtp-support to gnutls
+# without a new version, and the daemon's DTLS-SRTP code needs it: a gnutls built in June would
+# have stayed. .sk-contrib-trees records the committed tree of every contrib/src/<pkg> at the last
+# successful build; a package whose tree moved since loses its build directory and stamp and is
+# built again below, in the cross environment. No record (a fresh clone) changes nothing.
+SK_OTHERS=""
+sk_gate_others() {
+  local d=daemon/contrib/build-aarch64-linux-android pkg old now
+  [ -f "$d/.sk-contrib-trees" ] || return 0
+  while read -r pkg old; do
+    case "$pkg" in dhtnet|pjproject|opendht|"") continue ;; esac
+    now=$(sk_ver "$pkg")
+    [ -n "$now" ] && [ "$now" != "$old" ] && [ -f "$d/.$pkg" ] || continue
+    echo ">>> contrib $pkg changed upstream — forcing its rebuild"
+    rm -rf "$d/$pkg" "$d/lib$pkg" "$d/.$pkg" "$d/.dep-$pkg"
+    SK_OTHERS="$SK_OTHERS $pkg"
+  done < "$d/.sk-contrib-trees"
+  export SK_OTHERS
+}
+sk_gate_others
 r sk_gate dhtnet    patches/dhtnet-*.patch
 r sk_gate pjproject patches/pjproject-*.patch
 r sk_gate opendht   patches/opendht-*.patch
@@ -147,6 +176,14 @@ r sk_gate opendht   patches/opendht-*.patch
 #
 # This was written as a fact about pjproject and was really a fact about dependency order. If a
 # future daemon adds another patched contrib dependency, it goes ABOVE the package that needs it.
+# Unpatched packages whose rules moved (sk_gate_others), before anything that depends on them.
+r bash -c 'd=daemon/contrib/build-aarch64-linux-android; [ -n "$SK_OTHERS" ] || exit 0
+  export ANDROID_NDK="$HOME/android-sdk/ndk/30.0.16248370" TARGET=aarch64-linux-android API=26
+  export TOOLCHAIN="$ANDROID_NDK/toolchains/llvm/prebuilt/linux-x86_64"
+  export CC="$TOOLCHAIN/bin/${TARGET}${API}-clang" CXX="$TOOLCHAIN/bin/${TARGET}${API}-clang++"
+  export AS="$CC -c" AR="$TOOLCHAIN/bin/llvm-ar" RANLIB="$TOOLCHAIN/bin/llvm-ranlib" STRIP="$TOOLCHAIN/bin/llvm-strip" LD="$TOOLCHAIN/bin/ld"
+  for pkg in $SK_OTHERS; do echo ">>> rebuilding contrib $pkg"; make -C "$d" ".$pkg" || echo ">>> contrib $pkg FAILED"; done'
+
 # pjproject stuck-epoll eviction (idempotent; submodule, not committed — see "The daemon-contrib fix" section)
 r bash -c 'cp patches/pjproject-evict-stuck-epoll-sockets.patch daemon/contrib/src/pjproject/; grep -q pjproject-evict-stuck-epoll-sockets.patch daemon/contrib/src/pjproject/rules.mak || sed -i "s|\t\$(APPLY) \$(SRC)/pjproject/0001-android.patch|\t\$(APPLY) \$(SRC)/pjproject/0001-android.patch\n\t\$(APPLY) \$(SRC)/pjproject/pjproject-evict-stuck-epoll-sockets.patch|" daemon/contrib/src/pjproject/rules.mak'
 r bash -c 'd=daemon/contrib/build-aarch64-linux-android; if [ -d "$d/pjproject" ] && ! grep -q "SK-EPOLLQUIET" "$d/pjproject/pjlib/src/pj/ioqueue_epoll.c"; then (cd "$d/pjproject" && patch -flp1) < patches/pjproject-evict-stuck-epoll-sockets.patch; fi'
@@ -436,7 +473,7 @@ sk_contrib_ok() {
     echo -e "\033[1;31m>>> REJECTED HUNKS — a patch did not apply to this source:\033[0m"
     echo -e "\033[1;31m$rej\033[0m"; bad=1
   fi
-  for pkg in pjproject opendht dhtnet; do
+  for pkg in pjproject opendht dhtnet $SK_OTHERS; do
     [ -f "$d/.$pkg" ] || { echo -e "\033[1;31m>>> contrib $pkg has NO build stamp — it did not build\033[0m"; bad=1; }
   done
   [ "$bad" = 0 ]
@@ -519,9 +556,11 @@ r apksigner verify --verbose /tmp/jami-signed.apk || { echo -e '\033[1;31m>>> si
 # time would record "up to date" for code that never compiled, so a failed build would not
 # re-extract on the next run. That is the whole point of the gate.
 #
-# The formula MUST match sk_gate exactly — version lines first, then the patch files. If the
+# The formula MUST match sk_gate exactly — upstream's package tree first, then the patch files. If the
 # two ever drift apart the stamp never matches and every build re-extracts all of contrib.
-r bash -c 'd=daemon/contrib/build-aarch64-linux-android; cd ~/git/shiroikuma-jami; for pkg in dhtnet pjproject opendht; do { grep -hE "^[A-Z0-9_]+_VERSION[[:space:]]*:=" "daemon/contrib/src/$pkg/rules.mak" 2>/dev/null; cat patches/$pkg-*.patch 2>/dev/null; } | md5sum | cut -d" " -f1 > "$d/.sk-patchsum-$pkg"; done'
+r bash -c 'd=daemon/contrib/build-aarch64-linux-android; cd ~/git/shiroikuma-jami; for pkg in dhtnet pjproject opendht; do { git -C daemon rev-parse "HEAD:contrib/src/$pkg" 2>/dev/null; cat patches/$pkg-*.patch 2>/dev/null; } | md5sum | cut -d" " -f1 > "$d/.sk-patchsum-$pkg"; done'
+# The record sk_gate_others compares against — every package, written only here.
+r bash -c 'd=daemon/contrib/build-aarch64-linux-android; cd ~/git/shiroikuma-jami; for s in daemon/contrib/src/*/; do pkg=$(basename "$s"); echo "$pkg $(git -C daemon rev-parse "HEAD:contrib/src/$pkg" 2>/dev/null)"; done > "$d/.sk-contrib-trees"'
 
 r bash -c "mkdir -p ~/tmp && cp -n /tmp/jami-signed.apk ~/tmp/\"$apk_name\""
 r ls -lh ~/tmp/"$apk_name"
