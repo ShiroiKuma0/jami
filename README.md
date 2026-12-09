@@ -24,7 +24,7 @@ with a **predefined reply** — general or per contact — **call recording** th
 as a playable message, a visible **call timer**, a speaker choice that survives pick-up, and a fix for a device class whose
 microphone hands the app nothing but digital silence.
 
-**📥 Latest release: [`20261106-01+2026-11-18.16-14.g0fc04d09+063`](https://github.com/ShiroiKuma0/shiroikuma-jami/releases/latest)** — [all releases & APK downloads »](https://github.com/ShiroiKuma0/shiroikuma-jami/releases)
+**📥 Latest release: [`20261208-01+2026-12-09.16-33.g5e69006b+000`](https://github.com/ShiroiKuma0/shiroikuma-jami/releases/latest)** — [all releases & APK downloads »](https://github.com/ShiroiKuma0/shiroikuma-jami/releases)
 
 </div>
 

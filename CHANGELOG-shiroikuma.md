@@ -7,7 +7,7 @@ listed is built on top of stock.
 
 ---
 
-## Unreleased
+## 20261208-01+2026-12-09.16-33.g5e69006b+000 — 2026-12-09
 
 Built on upstream 20261208-01 at `5e69006b6` (2026-12-09), the tip of upstream's `master`, one
 commit past the tag `android/release_508`.
