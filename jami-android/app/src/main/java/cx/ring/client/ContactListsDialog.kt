@@ -34,7 +34,7 @@ internal fun showCreateContactListDialog(context: Context, onCreate: (String) ->
     val binding = DialogContactListsBinding.inflate(LayoutInflater.from(context))
     binding.listChoices.visibility = android.view.View.GONE
     binding.listNameBox.endIconMode = com.google.android.material.textfield.TextInputLayout.END_ICON_NONE
-    val dialog = MaterialAlertDialogBuilder(context)
+    val dialog = MaterialAlertDialogBuilder(context, cx.ring.R.style.ShiroikumaDialog)
         .setTitle(R.string.contact_lists_add)
         .setView(binding.root)
         .setPositiveButton(R.string.wizard_next, null)
@@ -68,7 +68,7 @@ internal fun showContactListsDialog(
     val selected = currentListNames.toMutableSet()
     val chips = mutableMapOf<String, Chip>()
     val disposables = CompositeDisposable()
-    val dialog = MaterialAlertDialogBuilder(context)
+    val dialog = MaterialAlertDialogBuilder(context, cx.ring.R.style.ShiroikumaDialog)
         .setTitle(R.string.contact_lists)
         .setView(binding.root)
         .setPositiveButton(R.string.contact_lists_save, null)

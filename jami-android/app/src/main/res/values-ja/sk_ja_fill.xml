@@ -34,7 +34,6 @@
     <string name="pref_conference_resolution_summary">選択中: %1$s。この端末で主催する新しい会議に適用されます。</string>
     <string name="dial_number">番号に発信</string>
     <string name="joinable_feeds">参加できるフィード</string>
-    <string name="join_feed">参加</string>
     <string name="joinable_feed_message">フィード「%1$s」に招待されました。</string>
     <string name="notif_channel_protected">保護された連絡先</string>
     <string name="notif_background_service">白い熊 GNU Jamiはバックグラウンドで実行中です</string>
@@ -537,5 +536,35 @@
         <item>512 kB/s</item>
         <item>1 MB/s</item>
     </string-array>
+
+    <!-- Contact lists (upstream 20261208-01) -->
+    <string name="contact_lists">連絡先リスト</string>
+    <string name="contact_lists_none">連絡先リストはありません</string>
+    <string name="contact_lists_description">連絡先を「友人」や「家族」などのリストに整理できます。連絡先リストは非公開で、アカウントの端末間で同期されます。</string>
+    <string name="contact_lists_summary">連絡先リスト：%1$s</string>
+    <string name="contact_lists_more">+%1$d</string>
+    <string name="contact_lists_new">新しいリストの名前</string>
+    <string name="contact_lists_add">新しい連絡先リスト</string>
+    <string name="contact_lists_save">保存</string>
+    <string name="contact_lists_invalid">リスト名が長すぎるか、使えない文字が含まれています。</string>
+    <string name="contact_lists_save_error">連絡先リストを保存できませんでした。もう一度お試しください。</string>
+    <string name="contact_lists_assign">%1$s に連絡先を追加</string>
+    <string name="contact_lists_apply">リストに追加</string>
+    <string name="contact_lists_name_required">リスト名を入力してください。</string>
+    <string name="contact_lists_share_title">連絡先リストと共有</string>
+    <string name="contact_lists_share_chip">%1$s と共有</string>
+    <string name="contact_lists_share_action">全員に送信</string>
+    <string name="contact_lists_share_empty">このリストには送信できる相手がいません。</string>
+    <string name="contact_lists_sharing">リストの連絡先と共有しています…</string>
+    <string name="contact_lists_share_failure">共有を完了できませんでした。一部はすでに送信された可能性があります。やり直す前に会話を確認してください。</string>
+    <plurals name="contact_lists_share_partial">
+        <item quantity="other">%1$d 件の連絡先と共有しました。%2$d 件はすべてを受け取れませんでした。一部はすでに送信された可能性があります。やり直す前に会話を確認してください。</item>
+    </plurals>
+    <plurals name="contact_lists_share_confirm">
+        <item quantity="other">共有する内容を「%2$s」の連絡先 %1$d 件に個別に送信しますか？グループは作成されません。</item>
+    </plurals>
+    <plurals name="contact_lists_share_success">
+        <item quantity="other">%d 件の連絡先と共有しました</item>
+    </plurals>
 
 </resources>

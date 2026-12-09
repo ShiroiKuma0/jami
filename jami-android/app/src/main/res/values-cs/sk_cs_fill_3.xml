@@ -533,4 +533,43 @@
         <item>1 MB/s</item>
     </string-array>
 
+    <!-- Contact lists (upstream 20261208-01) -->
+    <string name="contact_lists">Seznamy kontaktů</string>
+    <string name="contact_lists_none">Žádné seznamy kontaktů</string>
+    <string name="contact_lists_description">Uspořádejte si kontakty do seznamů, například přátelé nebo rodina. Seznamy kontaktů jsou soukromé a synchronizují se mezi zařízeními vašeho účtu.</string>
+    <string name="contact_lists_summary">Seznamy kontaktů: %1$s</string>
+    <string name="contact_lists_more">+%1$d</string>
+    <string name="contact_lists_new">Název nového seznamu</string>
+    <string name="contact_lists_add">Nový seznam kontaktů</string>
+    <string name="contact_lists_save">Uložit</string>
+    <string name="contact_lists_invalid">Názvy seznamů jsou příliš dlouhé nebo obsahují neplatné znaky.</string>
+    <string name="contact_lists_save_error">Seznamy kontaktů se nepodařilo uložit. Zkuste to prosím znovu.</string>
+    <string name="contact_lists_assign">Přidat kontakty do seznamu %1$s</string>
+    <string name="contact_lists_apply">Přidat do seznamu</string>
+    <string name="contact_lists_name_required">Zadejte název seznamu.</string>
+    <string name="contact_lists_share_title">Sdílet se seznamem kontaktů</string>
+    <string name="contact_lists_share_chip">Sdílet se seznamem %1$s</string>
+    <string name="contact_lists_share_action">Odeslat všem</string>
+    <string name="contact_lists_share_empty">Tento seznam nemá žádné dostupné příjemce.</string>
+    <string name="contact_lists_sharing">Sdílení s kontakty ze seznamu…</string>
+    <string name="contact_lists_share_failure">Sdílení se nepodařilo dokončit. Některé položky už mohly být odeslány. Než to zkusíte znovu, zkontrolujte konverzace.</string>
+    <plurals name="contact_lists_share_partial">
+        <item quantity="one">Sdíleno s %1$d kontaktem; %2$d nedostalo vše. Některé položky jim už mohly být odeslány. Než to zkusíte znovu, zkontrolujte konverzace.</item>
+        <item quantity="few">Sdíleno se %1$d kontakty; %2$d nedostalo vše. Některé položky jim už mohly být odeslány. Než to zkusíte znovu, zkontrolujte konverzace.</item>
+        <item quantity="many">Sdíleno s %1$d kontaktu; %2$d nedostalo vše. Některé položky jim už mohly být odeslány. Než to zkusíte znovu, zkontrolujte konverzace.</item>
+        <item quantity="other">Sdíleno s %1$d kontakty; %2$d nedostalo vše. Některé položky jim už mohly být odeslány. Než to zkusíte znovu, zkontrolujte konverzace.</item>
+    </plurals>
+    <plurals name="contact_lists_share_confirm">
+        <item quantity="one">Odeslat sdílený obsah jednotlivě %1$d kontaktu ze seznamu „%2$s“? Skupina se nevytvoří.</item>
+        <item quantity="few">Odeslat sdílený obsah jednotlivě %1$d kontaktům ze seznamu „%2$s“? Skupina se nevytvoří.</item>
+        <item quantity="many">Odeslat sdílený obsah jednotlivě %1$d kontaktu ze seznamu „%2$s“? Skupina se nevytvoří.</item>
+        <item quantity="other">Odeslat sdílený obsah jednotlivě %1$d kontaktům ze seznamu „%2$s“? Skupina se nevytvoří.</item>
+    </plurals>
+    <plurals name="contact_lists_share_success">
+        <item quantity="one">Sdíleno s %d kontaktem</item>
+        <item quantity="few">Sdíleno se %d kontakty</item>
+        <item quantity="many">Sdíleno s %d kontaktu</item>
+        <item quantity="other">Sdíleno s %d kontakty</item>
+    </plurals>
+
 </resources>

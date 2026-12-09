@@ -16,6 +16,7 @@
  */
 package net.jami.services
 
+import com.google.gson.JsonParseException
 import com.google.gson.JsonParser
 import io.reactivex.rxjava3.core.Completable
 import io.reactivex.rxjava3.core.Flowable
@@ -325,7 +326,13 @@ class AccountService(
         Log.w(TAG, "${account.accountId} loading devices")
         account.devices = loadAccountDevices(account.accountId)
         Log.w(TAG, "${account.accountId} loading contacts")
-        account.setContacts(JamiService.getContacts(account.accountId).toNative())
+        val contacts = JamiService.getContacts(account.accountId).toNative()
+        account.setContacts(contacts)
+        Completable.fromAction {
+            for (contact in account.contacts.values.toList()) {
+                loadContactMetadata(account, contact.uri)
+            }
+        }.subscribeOn(scheduler).blockingAwait()
         val conversations: List<String> = JamiService.getConversations(account.accountId)
         Log.w(TAG, "${account.accountId} loading ${conversations.size} conversations: ")
         for (conversationId in conversations) {
@@ -335,7 +342,7 @@ class AccountService(
                 val isSyncing = "true" == info["syncing"]
                 val daemonMode = parseConversationMode(
                     account.accountId, conversationId, info["mode"],
-                    if (isSyncing) Conversation.Mode.OneToOne else Conversation.Mode.Syncing
+                    if (isSyncing) Conversation.Mode.OneToOne else null
                 ) ?: continue
                 val mode = if (isSyncing) Conversation.Mode.Syncing else daemonMode
                 val conversation = account.newSwarm(conversationId, mode)
@@ -377,7 +384,7 @@ class AccountService(
                         }
                     }
                 }
-                if (!conversation.lastElementLoadedSubject.hasValue())
+                if (!conversation.isSyncing() && !conversation.lastElementLoadedSubject.hasValue())
                     conversation.lastElementLoadedSubject.onSuccess(loadMore(conversation, 8).ignoreElement().cache())
                 account.conversationStarted(conversation)
             } catch (e: Exception) {
@@ -2103,6 +2110,7 @@ class AccountService(
         getAccount(accountId)?.let { account ->
             val details: Map<String, String> = JamiService.getContactDetails(accountId, uri)
             val contact = account.addContact(details)
+            loadContactMetadata(account, contact.uri)
             val conversationUri = contact.conversationUri.blockingFirst()
             if (conversationUri.isSwarm) {
                 var conversation = account.getByUri(conversationUri)
@@ -2115,6 +2123,70 @@ class AccountService(
             if (account.isEnabled) lookupAddress(accountId, "", uri)
         }
     }
+
+    private fun loadContactMetadata(account: Account, uri: Uri) {
+        val metadata = BlobMap()
+        try {
+            if (!JamiService.getContactMetadata(account.accountId, uri.rawRingId, metadata)) {
+                Log.e(TAG, "Cannot load contact metadata for ${account.accountId}")
+                return
+            }
+            val native = metadata.entries.associate { it.key to it.value.bytes }
+            applyContactMetadata(account, uri, native)
+        } finally {
+            metadata.delete()
+        }
+    }
+
+    fun contactMetadataChanged(accountId: String, uri: String, metadata: Map<String, ByteArray>) {
+        getAccount(accountId)?.let { applyContactMetadata(it, Uri.fromString(uri), metadata) }
+    }
+
+    private fun applyContactMetadata(account: Account, uri: Uri, metadata: Map<String, ByteArray>) {
+        try {
+            account.setContactLists(uri, ContactLists.decode(metadata[ContactLists.METADATA_KEY]))
+        } catch (e: JsonParseException) {
+            Log.e(TAG, "Invalid contact list metadata", e)
+        } catch (e: IllegalArgumentException) {
+            Log.e(TAG, "Invalid contact list metadata", e)
+        }
+    }
+
+    fun setContactLists(accountId: String, uri: Uri, listNames: Collection<String>): Completable =
+        Completable.fromAction {
+            saveContactLists(checkNotNull(getAccount(accountId)) { "Account is unavailable" }, uri, listNames)
+        }.subscribeOn(scheduler)
+
+    private fun saveContactLists(account: Account, uri: Uri, listNames: Collection<String>) {
+        require(account.isJami && account.isContact(uri)) { "Contact lists require an existing Jami contact" }
+        val normalized = ContactLists.normalize(listNames)
+        val encoded = ContactLists.encode(normalized)
+        val updates = BlobMap()
+        try {
+            updates[ContactLists.METADATA_KEY] = Blob().apply { bytes = encoded }
+            check(JamiService.setContactMetadata(account.accountId, uri.rawRingId, updates)) {
+                "Cannot save contact lists"
+            }
+            account.setContactLists(uri, normalized)
+        } finally {
+            updates.delete()
+        }
+    }
+
+    fun addContactList(accountId: String, uris: Collection<Uri>, listName: String): Completable =
+        Completable.fromAction {
+            val account = checkNotNull(getAccount(accountId)) { "Account is unavailable" }
+            val name = requireNotNull(ContactLists.normalize(listOf(listName)).singleOrNull()) { "A contact list name is required" }
+            require(account.isJami && uris.isNotEmpty() && uris.all(account::isContact)) {
+                "Contact lists require existing Jami contacts"
+            }
+            val updates = uris.distinct().map { uri ->
+                val listNames = account.getContactFromCache(uri).contactLists + name
+                ContactLists.encode(listNames)
+                uri to listNames
+            }
+            updates.forEach { (uri, listNames) -> saveContactLists(account, uri, listNames) }
+        }.subscribeOn(scheduler)
 
     fun contactRemoved(accountId: String, uri: String, blocked: Boolean) {
         Log.d(TAG, "Contact removed: $uri User is blocked: $blocked")
@@ -2392,6 +2464,43 @@ class AccountService(
         }}
     }
 
+    fun conversationAdded(accountId: String, conversationId: String) {
+        conversationCallbacks.dispatch(accountId, conversationId) {
+            val account = getAccount(accountId)
+            if (account == null) {
+                Log.w(TAG, "conversationAdded: unable to find account $accountId")
+                return@dispatch
+            }
+            val uri = Uri(Uri.SWARM_SCHEME, conversationId)
+            val existing = account.getByUri(uri)
+            if (existing != null && !existing.isSyncing() && existing.mode.blockingFirst() != Conversation.Mode.Request) {
+                account.removeRequest(uri)
+                return@dispatch
+            }
+            val info = JamiService.conversationInfos(accountId, conversationId).toNativeFromUtf8()
+            if (info.isEmpty()) {
+                Log.d(TAG, "conversationAdded: $accountId/$conversationId is no longer available")
+                return@dispatch
+            }
+            // If the repository is already usable, ConversationReady registers it.
+            if (info["syncing"] != "true")
+                return@dispatch
+            val mode = parseConversationMode(
+                accountId, conversationId, info["mode"], existing?.requestMode ?: Conversation.Mode.OneToOne
+            ) ?: return@dispatch
+            val conversation = existing ?: account.newSwarm(conversationId, Conversation.Mode.Syncing)
+            conversation.requestMode = mode
+            conversation.setProfile(mVCardService.loadConversationProfile(info))
+            conversation.updateTimestamps(info)
+            val timestamp = TimestampUtils.fromDetails(info, "created")
+                .takeIf { it > 0L } ?: conversation.request?.timestamp
+            if (timestamp != null)
+                conversation.lastEvent = ContactEvent(timestamp)
+            conversation.setLastMessageNotified(mHistoryService.getLastMessageNotified(accountId, uri))
+            account.conversationStarted(conversation, Conversation.Mode.Syncing)
+        }
+    }
+
     fun conversationReady(accountId: String, conversationId: String) {
         conversationCallbacks.dispatch(accountId, conversationId) {
             conversationReadyNow(accountId, conversationId)
@@ -2437,10 +2546,10 @@ class AccountService(
                     conversation.addContact(contact, role)
                 }
             }
-            if (!conversation.lastElementLoadedSubject.hasValue())
-                conversation.lastElementLoadedSubject.onSuccess(loadMore(conversation, 8).ignoreElement().cache())
         }
         account.conversationStarted(conversation, if (setMode) mode else null)
+        if (!conversation.lastElementLoadedSubject.hasValue())
+            conversation.lastElementLoadedSubject.onSuccess(loadMore(conversation, 8).ignoreElement().cache())
         loadMore(conversation, 2)
     }
 
@@ -2461,8 +2570,10 @@ class AccountService(
     }
 
     fun conversationRequestDeclined(accountId: String, conversationId: String) {
-        Log.d(TAG, "conversation request for $conversationId is declined")
-        getAccount(accountId)?.removeRequest(Uri(Uri.SWARM_SCHEME, conversationId))
+        conversationCallbacks.dispatch(accountId, conversationId) {
+            Log.d(TAG, "conversation request for $conversationId is declined")
+            getAccount(accountId)?.removeRequest(Uri(Uri.SWARM_SCHEME, conversationId))
+        }
     }
 
     private fun parseConversationMode(
@@ -2480,6 +2591,12 @@ class AccountService(
     }
 
     fun conversationRequestReceived(accountId: String, conversationId: String, metadata: Map<String, String>) {
+        conversationCallbacks.dispatch(accountId, conversationId) {
+            conversationRequestReceivedNow(accountId, conversationId, metadata)
+        }
+    }
+
+    private fun conversationRequestReceivedNow(accountId: String, conversationId: String, metadata: Map<String, String>) {
         Log.w(TAG, "ConversationCallback: conversationRequestReceived $accountId/$conversationId ${metadata.size}")
         val account = getAccount(accountId)
         if (account == null || conversationId.isEmpty()) {

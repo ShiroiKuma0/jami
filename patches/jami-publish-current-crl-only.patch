@@ -1,3 +1,5 @@
+diff --git a/src/jamidht/account_manager.cpp b/src/jamidht/account_manager.cpp
+index b14edb8..5c716cf 100644
 --- a/src/jamidht/account_manager.cpp
 +++ b/src/jamidht/account_manager.cpp
 @@ -29,9 +29,11 @@
@@ -12,7 +14,7 @@
  #include <gnutls/ocsp.h>
  
  namespace jami {
-@@ -281,6 +283,96 @@ AccountManager::reloadContacts()
+@@ -357,6 +359,96 @@ AccountManager::reloadContacts()
      }
  }
  
@@ -109,7 +111,7 @@
  void
  AccountManager::startSync(const OnNewDeviceCb& cb, const OnDeviceAnnouncedCb& dcb, bool publishPresence)
  {
-@@ -288,6 +380,24 @@ AccountManager::startSync(const OnNewDeviceCb& cb, const OnDeviceAnnouncedCb& dc
+@@ -364,6 +456,24 @@ AccountManager::startSync(const OnNewDeviceCb& cb, const OnDeviceAnnouncedCb& dc
      if (info_->announce) {
          auto h = dht::InfoHash(info_->accountId);
          if (publishPresence) {
@@ -134,7 +136,7 @@
              dht_->put(
                  h,
                  info_->announce,
-@@ -302,10 +412,25 @@ AccountManager::startSync(const OnNewDeviceCb& cb, const OnDeviceAnnouncedCb& dc
+@@ -378,10 +488,25 @@ AccountManager::startSync(const OnNewDeviceCb& cb, const OnDeviceAnnouncedCb& dc
                  {},
                  true);
          }
@@ -164,9 +166,11 @@
          }
          dht_->listen<DeviceAnnouncement>(h, [this, cb = std::move(cb)](DeviceAnnouncement&& dev) {
              if (dev.pk) {
+diff --git a/src/jamidht/account_manager.h b/src/jamidht/account_manager.h
+index 70d4730..62d0e5a 100644
 --- a/src/jamidht/account_manager.h
 +++ b/src/jamidht/account_manager.h
-@@ -25,6 +25,8 @@
+@@ -26,6 +26,8 @@
  #include "namedirectory.h"
  
  #include <opendht/crypto.h>
@@ -175,7 +179,7 @@
  #include <optional>
  #include <functional>
  #include <map>
-@@ -58,6 +60,44 @@ struct AccountInfo
+@@ -59,6 +61,44 @@ struct AccountInfo
      std::string photo;
  };
  
@@ -220,7 +224,7 @@
  template<typename To, typename From>
  std::unique_ptr<To>
  dynamic_unique_cast(std::unique_ptr<From>&& p)
-@@ -275,12 +315,28 @@ public:
+@@ -289,12 +329,28 @@ public:
      dhtnet::tls::CertificateStore& certStore() const;
  
  protected:
@@ -246,12 +250,14 @@
 +    uint64_t publishedCrlId_ {0};
 +    std::chrono::system_clock::time_point publishedCrlTime_ {};
 +    dht::Blob publishedCrlNumber_ {};
- };
+     MetadataStore metadata_;
  
- } // namespace jami
+ private:
+diff --git a/src/jamidht/archive_account_manager.cpp b/src/jamidht/archive_account_manager.cpp
+index dfe1162..fb6c38e 100644
 --- a/src/jamidht/archive_account_manager.cpp
 +++ b/src/jamidht/archive_account_manager.cpp
-@@ -1454,9 +1454,12 @@ ArchiveAccountManager::revokeDevice(const std::string& device,
+@@ -1512,9 +1512,12 @@ ArchiveAccountManager::revokeDevice(const std::string& device,
  
                          // Announce CRL immediately
                          auto h = a.id.second->getId();

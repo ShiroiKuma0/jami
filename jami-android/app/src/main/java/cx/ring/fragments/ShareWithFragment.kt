@@ -32,14 +32,22 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.TextView
+import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.widget.SearchView
 import androidx.core.database.getLongOrNull
 import androidx.core.database.getStringOrNull
 import androidx.core.view.MenuProvider
 import androidx.core.view.doOnNextLayout
+import androidx.core.view.children
+import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
+import androidx.fragment.app.activityViewModels
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import androidx.recyclerview.widget.RecyclerView.Adapter
@@ -50,6 +58,7 @@ import com.bumptech.glide.request.RequestListener
 import com.bumptech.glide.request.target.Target
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.card.MaterialCardView
+import com.google.android.material.chip.Chip
 import cx.ring.R
 import cx.ring.adapters.SmartListAdapter
 import cx.ring.client.AccountAdapter
@@ -63,6 +72,7 @@ import cx.ring.utils.ConversationPath
 import cx.ring.viewholders.SmartListViewHolder.SmartListListeners
 import cx.ring.views.AvatarDrawable
 import cx.ring.views.PreviewVideoView
+import cx.ring.viewmodel.ContactListShareViewModel
 import dagger.hilt.android.AndroidEntryPoint
 import io.reactivex.rxjava3.android.schedulers.AndroidSchedulers
 import io.reactivex.rxjava3.core.Single
@@ -76,12 +86,15 @@ import net.jami.model.Profile
 import net.jami.services.AccountService
 import net.jami.services.ContactService
 import net.jami.services.ConversationFacade
+import kotlinx.coroutines.launch
 import javax.inject.Inject
 import javax.inject.Singleton
 
 @AndroidEntryPoint
 class ShareWithFragment : Fragment() {
     private val mDisposable = CompositeDisposable()
+    private val contactListShare: ContactListShareViewModel by activityViewModels()
+    private var shareDialog: AlertDialog? = null
 
     @Inject
     @Singleton
@@ -105,6 +118,12 @@ class ShareWithFragment : Fragment() {
     private var searchView: SearchView? = null
 
     private val query: Subject<String> = BehaviorSubject.createDefault("")
+
+    private val sharingBackPressedCallback = object : OnBackPressedCallback(false) {
+        override fun handleOnBackPressed() {
+            Toast.makeText(requireContext(), R.string.contact_lists_sharing, Toast.LENGTH_SHORT).show()
+        }
+    }
 
     private val searchBackPressedCallback = object : OnBackPressedCallback(false) {
         override fun handleOnBackPressed() {
@@ -145,6 +164,7 @@ class ShareWithFragment : Fragment() {
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
         adapter = SmartListAdapter(null, object : SmartListListeners {
             override fun onItemClick(item: Conversation) {
+                if (contactListShare.state.value != ContactListShareViewModel.State.Idle) return
                 mPendingIntent?.let { intent ->
                     mPendingIntent = null
                     intent.putExtras(ConversationPath.toBundle(item.accountId, item.uri))
@@ -179,9 +199,73 @@ class ShareWithFragment : Fragment() {
         return binding.root
     }
 
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        super.onViewCreated(view, savedInstanceState)
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                contactListShare.state.collect { state ->
+                    val binding = binding ?: return@collect
+                    val sending = state == ContactListShareViewModel.State.Sending
+                    binding.contactListShareProgress.isVisible = sending
+                    binding.shareLists.children.forEach { it.isEnabled = !sending }
+                    sharingBackPressedCallback.isEnabled = sending
+                    when (state) {
+                        is ContactListShareViewModel.State.Finished -> {
+                            if (state.failed == 0) {
+                                Toast.makeText(requireContext(), resources.getQuantityString(
+                                    R.plurals.contact_lists_share_success, state.sent, state.sent
+                                ), Toast.LENGTH_LONG).show()
+                                requireActivity().finish()
+                            } else showShareFailure(resources.getQuantityString(
+                                R.plurals.contact_lists_share_partial, state.sent, state.sent, state.failed
+                            ))
+                        }
+                        ContactListShareViewModel.State.Failed -> showShareFailure(getString(R.string.contact_lists_share_failure))
+                        else -> Unit
+                    }
+                }
+            }
+        }
+    }
+
+    private fun showShareFailure(message: String) {
+        shareDialog?.setOnDismissListener(null)
+        shareDialog?.dismiss()
+        shareDialog = MaterialAlertDialogBuilder(requireContext(), R.style.ShiroikumaDialog)
+            .setTitle(R.string.contact_lists_share_title)
+            .setMessage(message)
+            .setPositiveButton(android.R.string.ok, null)
+            .setOnDismissListener { contactListShare.clearResult() }
+            .show()
+    }
+
+    private fun confirmContactListShare(accountId: String, listName: String) {
+        if (contactListShare.state.value != ContactListShareViewModel.State.Idle) return
+        val recipients = mAccountService.getAccount(accountId)?.getContactsInList(listName).orEmpty()
+        if (recipients.isEmpty()) {
+            Toast.makeText(requireContext(), R.string.contact_lists_share_empty, Toast.LENGTH_SHORT).show()
+            return
+        }
+        val items = HomeActivity.shareIntentSanitizer.sanitizeByFiltering(checkNotNull(mPendingIntent))
+            .getShareItems(requireContext())
+        val confirmed = recipients.map { it.uri.uri }.toSet()
+        shareDialog?.dismiss()
+        shareDialog = MaterialAlertDialogBuilder(requireContext(), R.style.ShiroikumaDialog)
+            .setTitle(R.string.contact_lists_share_title)
+            .setMessage(resources.getQuantityString(
+                R.plurals.contact_lists_share_confirm, recipients.size, recipients.size, listName
+            ))
+            .setPositiveButton(R.string.contact_lists_share_action) { _, _ ->
+                contactListShare.share(accountId, listName, confirmed, items)
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
     override fun onAttach(context: Context) {
         super.onAttach(context)
         requireActivity().onBackPressedDispatcher.addCallback(this, searchBackPressedCallback)
+        requireActivity().onBackPressedDispatcher.addCallback(this, sharingBackPressedCallback)
     }
 
     override fun onStart() {
@@ -206,6 +290,29 @@ class ShareWithFragment : Fragment() {
             .getFullConversationList(selectedAccount, query)
             .observeOn(AndroidSchedulers.mainThread())
             .subscribe { list -> adapter?.update(list) })
+        mDisposable.add(mConversationFacade.currentAccountSubject
+            .switchMap { account -> account.contactLists.map { account to it } }
+            .distinctUntilChanged()
+            .observeOn(AndroidSchedulers.mainThread())
+            .subscribe({ (account, listNames) ->
+                val binding = binding ?: return@subscribe
+                binding.listScroll.isVisible = listNames.isNotEmpty()
+                binding.contactListShareHeader.isVisible = listNames.isNotEmpty()
+                binding.shareLists.removeAllViews()
+                for (listName in listNames) {
+                    val chip = (layoutInflater.inflate(R.layout.item_contact_list, binding.shareLists, false) as Chip).apply {
+                        text = listName
+                        isCheckable = false
+                        isEnabled = contactListShare.state.value != ContactListShareViewModel.State.Sending
+                        contentDescription = getString(R.string.contact_lists_share_chip, listName)
+                        setOnClickListener { confirmContactListShare(account.accountId, listName) }
+                    }
+                    binding.shareLists.addView(chip)
+                }
+            }, { error ->
+                android.util.Log.e("ShareWith", "Cannot load contact list recipients", error)
+                Toast.makeText(requireContext(), R.string.generic_error, Toast.LENGTH_SHORT).show()
+            }))
     }
 
     private fun accountTitle(account: Account, profile: Profile): String =
@@ -239,6 +346,15 @@ class ShareWithFragment : Fragment() {
     override fun onCreate(bundle: Bundle?) {
         super.onCreate(bundle)
         mPendingIntent = requireActivity().intent
+    }
+
+    override fun onDestroyView() {
+        shareDialog?.setOnDismissListener(null)
+        shareDialog?.dismiss()
+        shareDialog = null
+        binding?.shareList?.adapter = null
+        binding = null
+        super.onDestroyView()
     }
 
     override fun onDestroy() {

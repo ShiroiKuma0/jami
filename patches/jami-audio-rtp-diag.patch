@@ -1,5 +1,5 @@
 diff --git a/src/media/audio/audio_receive_thread.cpp b/src/media/audio/audio_receive_thread.cpp
-index 4d2c82b..8e3cd41 100644
+index 26e0db5..dab1da4 100644
 --- a/src/media/audio/audio_receive_thread.cpp
 +++ b/src/media/audio/audio_receive_thread.cpp
 @@ -22,6 +22,7 @@
@@ -8,9 +8,9 @@ index 4d2c82b..8e3cd41 100644
  #include "ringbufferpool.h"
 +#include "sk_audio_diag.h" // SK-AUDIODIAG
  
- #include <memory>
+ #include <opendht/thread_pool.h>
  
-@@ -52,7 +53,18 @@ AudioReceiveThread::setup()
+@@ -71,7 +72,18 @@ AudioReceiveThread::setup()
      std::lock_guard lk(mutex_);
      audioDecoder_.reset(new MediaDecoder([this](std::shared_ptr<MediaFrame>&& frame) mutable {
          notify(frame);
@@ -31,7 +31,7 @@ index 4d2c82b..8e3cd41 100644
      audioDecoder_->setContextCallback([this]() {
          if (recorderCallback_)
 diff --git a/src/media/audio/audio_receive_thread.h b/src/media/audio/audio_receive_thread.h
-index 3cc8246..33b81f8 100644
+index 19ec0e8..6de61ed 100644
 --- a/src/media/audio/audio_receive_thread.h
 +++ b/src/media/audio/audio_receive_thread.h
 @@ -34,6 +34,7 @@ class MediaDecoder;
@@ -42,7 +42,7 @@ index 3cc8246..33b81f8 100644
  
  class AudioReceiveThread : public Observable<std::shared_ptr<MediaFrame>>
  {
-@@ -54,6 +55,10 @@ public:
+@@ -57,6 +58,10 @@ public:
  
      void setRecorderCallback(const std::function<void(const MediaStream& ms)>& cb);
  
@@ -53,7 +53,7 @@ index 3cc8246..33b81f8 100644
  private:
      NON_COPYABLE(AudioReceiveThread);
  
-@@ -77,6 +82,7 @@ private:
+@@ -80,6 +85,7 @@ private:
      std::unique_ptr<MediaIOHandle> demuxContext_;
  
      std::shared_ptr<RingBuffer> ringbuffer_;
@@ -62,18 +62,18 @@ index 3cc8246..33b81f8 100644
      uint16_t mtu_;
  
 diff --git a/src/media/audio/audio_rtp_session.cpp b/src/media/audio/audio_rtp_session.cpp
-index 91885e3..e680b85 100644
+index 9eca1fa..95dce07 100644
 --- a/src/media/audio/audio_rtp_session.cpp
 +++ b/src/media/audio/audio_rtp_session.cpp
-@@ -31,6 +31,7 @@
+@@ -32,6 +32,7 @@
  
  #include "audio/audio_input.h"
  #include "audio/ringbufferpool.h"
 +#include "audio/sk_audio_diag.h" // SK-AUDIODIAG
- #include "client/videomanager.h"
  #include "manager.h"
  
-@@ -49,6 +50,9 @@ AudioRtpSession::AudioRtpSession(const std::string& callId,
+ #include <asio/io_context.hpp>
+@@ -51,6 +52,9 @@ AudioRtpSession::AudioRtpSession(const std::string& callId,
      recorder_ = rec;
      JAMI_DEBUG("Created Audio RTP session: {} - stream id {}", fmt::ptr(this), streamId_);
  
@@ -83,8 +83,8 @@ index 91885e3..e680b85 100644
      // don't move this into the initializer list or Cthulus will emerge
      ringbuffer_ = Manager::instance().getRingBufferPool().createRingBuffer(streamId_);
  }
-@@ -137,6 +141,9 @@ AudioRtpSession::startSender()
-         send_.enabled = false;
+@@ -112,6 +116,9 @@ AudioRtpSession::startSender()
+         return;
      }
  
 +    if (sender_)
@@ -93,7 +93,7 @@ index 91885e3..e680b85 100644
      if (voiceCallback_)
          sender_->setVoiceCallback(voiceCallback_);
  
-@@ -180,6 +187,8 @@ AudioRtpSession::startReceiver()
+@@ -210,6 +217,8 @@ AudioRtpSession::startReceiver()
      receiveThread_.reset(
          new AudioReceiveThread(streamId_, accountAudioCodec->audioformat, receive_.receiving_sdp, mtu_));
  
@@ -102,37 +102,37 @@ index 91885e3..e680b85 100644
      receiveThread_->setRecorderCallback([w = weak_from_this()](const MediaStream& ms) {
          asio::post(*Manager::instance().ioContext(), [w = std::move(w), ms]() {
              if (auto shared = w.lock())
-@@ -220,6 +229,9 @@ AudioRtpSession::start(std::unique_ptr<dhtnet::IceSocket> rtp_sock, std::unique_
-             socketPair_.reset(new SocketPair(getRemoteRtpUri().c_str(), receive_.addr.getPort()));
-         }
+@@ -293,6 +302,9 @@ AudioRtpSession::start(std::unique_ptr<dhtnet::IceSocket> rtp_sock, std::unique_
+ 
+         configureBundleSocketPair();
  
 +        // SK-AUDIODIAG: published before startReceiver creates the thread that reads it.
 +        socketPair_->setSkAudioDiag(skDiag_);
 +
-         if (send_.crypto and receive_.crypto) {
-             socketPair_->createSRTP(receive_.crypto.getCryptoSuite().c_str(),
-                                     receive_.crypto.getSrtpKeyInfo().c_str(),
-@@ -233,6 +245,18 @@ AudioRtpSession::start(std::unique_ptr<dhtnet::IceSocket> rtp_sock, std::unique_
- 
-     startSender();
-     startReceiver();
+         if (hasDtlsSrtp) {
+             socketPair_->createSRTP(dtlsSrtp.suite.c_str(),
+                                     dtlsSrtp.outboundKeyInfo.c_str(),
+@@ -318,6 +330,18 @@ AudioRtpSession::start(std::unique_ptr<dhtnet::IceSocket> rtp_sock, std::unique_
+     try {
+         startSender();
+         startReceiver();
 +
-+    // SK-AUDIODIAG: one line recording what was actually negotiated, so the periodic counters can be
-+    // read against the direction and codec they belong to. The mutex is held, so this is race-free.
-+    if (skDiag_)
-+        skDiag_->logSetup(send_.codec ? std::string_view(send_.codec->name) : std::string_view {},
-+                          send_.enabled,
-+                          send_.hold,
-+                          receive_.enabled,
-+                          receive_.hold,
-+                          muteState_,
-+                          static_cast<bool>(send_.crypto and receive_.crypto),
-+                          getRemoteRtpUri());
- }
- 
- void
++        // SK-AUDIODIAG: one line recording what was actually negotiated, so the periodic counters can be
++        // read against the direction and codec they belong to. The mutex is held, so this is race-free.
++        if (skDiag_)
++            skDiag_->logSetup(send_.codec ? std::string_view(send_.codec->name) : std::string_view {},
++                              send_.enabled,
++                              send_.hold,
++                              receive_.enabled,
++                              receive_.hold,
++                              muteState_,
++                              srtpInstalled_,
++                              getRemoteRtpUri());
+     } catch (const std::exception& e) {
+         reportStartupFailure(fmt::format("Audio RTP startup failed: {}", e.what()));
+         throw;
 diff --git a/src/media/audio/audio_rtp_session.h b/src/media/audio/audio_rtp_session.h
-index fd89eda..6d2744e 100644
+index b770b7c..8002573 100644
 --- a/src/media/audio/audio_rtp_session.h
 +++ b/src/media/audio/audio_rtp_session.h
 @@ -33,6 +33,7 @@ class AudioSender;
@@ -140,10 +140,10 @@ index fd89eda..6d2744e 100644
  class MediaRecorder;
  class RingBuffer;
 +class SkAudioDiag; // SK-AUDIODIAG
- 
- struct RTCPInfo
- {
-@@ -70,6 +71,10 @@ private:
+ namespace test {
+ class BrowserHostAudioTest;
+ class ExternalMediaCallTest;
+@@ -90,6 +91,10 @@ private:
      void setNewPacketLoss(unsigned int newPL);
      float getPonderateLoss(float lastLoss);
  
@@ -449,7 +449,7 @@ index 0000000..6bcc197
 +
 +} // namespace jami
 diff --git a/src/media/socket_pair.cpp b/src/media/socket_pair.cpp
-index cf53344..f89401f 100644
+index 6983039..dfc7078 100644
 --- a/src/media/socket_pair.cpp
 +++ b/src/media/socket_pair.cpp
 @@ -21,6 +21,7 @@
@@ -459,8 +459,8 @@ index cf53344..f89401f 100644
 +#include "audio/sk_audio_diag.h" // SK-AUDIODIAG
  #include "logger.h"
  #include "connectivity/security/memory.h"
- 
-@@ -519,6 +520,10 @@ SocketPair::readCallback(uint8_t* buf, int buf_size)
+ #include "media/dtls_srtp.h"
+@@ -1756,6 +1757,10 @@ SocketPair::readCallback(uint8_t* buf, int buf_size)
          if (!len and (datatype & static_cast<int>(DataType::RTP))) {
              len = readRtpData(buf, buf_size);
              fromRTCP = false;
@@ -470,8 +470,8 @@ index cf53344..f89401f 100644
 +                skDiag_->noteRxPacket(len);
          }
  
-         if (len <= 0)
-@@ -533,6 +538,10 @@ SocketPair::readCallback(uint8_t* buf, int buf_size)
+         if (len < 0)
+@@ -1779,6 +1784,10 @@ SocketPair::readCallback(uint8_t* buf, int buf_size)
              if (err < 0) {
                  if (rejected == 0)
                      JAMI_WARNING("decrypt error {}", err);
@@ -483,10 +483,10 @@ index cf53344..f89401f 100644
              }
  
 diff --git a/src/media/socket_pair.h b/src/media/socket_pair.h
-index ddfc678..351c43f 100644
+index fe050ac..6fc1a69 100644
 --- a/src/media/socket_pair.h
 +++ b/src/media/socket_pair.h
-@@ -48,6 +48,7 @@ using socklen_t = int;
+@@ -61,6 +61,7 @@ struct PrivateKey;
  namespace jami {
  
  class SRTPProtoContext;
@@ -494,7 +494,7 @@ index ddfc678..351c43f 100644
  
  typedef struct
  {
-@@ -135,6 +136,11 @@ public:
+@@ -182,6 +183,11 @@ public:
  
      void interrupt();
  
@@ -506,19 +506,19 @@ index ddfc678..351c43f 100644
      // Set the read blocking mode.
      // By default, the read operation will block until data is available
      // on the socket. This method allows to switch to unblocking mode
-@@ -213,6 +219,7 @@ private:
-     std::atomic_bool readBlockingMode_ {false};
+@@ -322,6 +328,7 @@ private:
      std::atomic_bool noWrite_ {false};
+     std::atomic_bool rtcpProtection_ {false};
      std::unique_ptr<SRTPProtoContext> srtpContext_;
 +    std::shared_ptr<SkAudioDiag> skDiag_; // SK-AUDIODIAG, null for video and for unmeasured streams
+     std::mutex srtpWriteMutex_ {};
      std::function<void(void)> packetLossCallback_;
-     std::function<void(int, int)> rtpDelayCallback_;
-     bool getOneWayDelayGradient(float sendTS, bool marker, int32_t* gradient, int32_t* deltaR);
+     std::function<void(void)> keyframeRequestCallback_;
 diff --git a/src/sip/sipcall.cpp b/src/sip/sipcall.cpp
-index 1c93819..ed6cf1f 100644
+index cdfc327..c9bacab 100644
 --- a/src/sip/sipcall.cpp
 +++ b/src/sip/sipcall.cpp
-@@ -4387,6 +4387,15 @@ SIPCall::peerMuted(bool muted, int streamIdx)
+@@ -5328,6 +5328,15 @@ SIPCall::peerMuted(bool muted, int streamIdx)
  void
  SIPCall::peerVoice(bool voice)
  {

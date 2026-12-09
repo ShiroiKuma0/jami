@@ -42,6 +42,7 @@ import cx.ring.utils.Flash
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.content.res.AppCompatResources
 import androidx.appcompat.widget.SearchView
+import androidx.appcompat.app.AlertDialog
 import androidx.coordinatorlayout.widget.CoordinatorLayout
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -66,11 +67,13 @@ import cx.ring.account.AccountWizardActivity
 import cx.ring.adapters.SmartListAdapter
 import cx.ring.client.AccountAdapter
 import cx.ring.client.HomeActivity
+import cx.ring.client.showCreateContactListDialog
 import cx.ring.mvp.BaseSupportFragment
 import cx.ring.utils.BitmapUtils
 import cx.ring.utils.DeviceUtils
 import cx.ring.viewholders.SmartListViewHolder
 import cx.ring.views.AvatarDrawable
+import cx.ring.views.ConversationFilterChips
 import dagger.hilt.android.AndroidEntryPoint
 import io.reactivex.rxjava3.android.schedulers.AndroidSchedulers
 import io.reactivex.rxjava3.core.Observable
@@ -115,7 +118,9 @@ class HomeFragment: BaseSupportFragment<HomePresenter, HomeView>(),
     private var pendingAdapter: SmartListAdapter? = null
     private var pendingRequests = emptyList<Conversation>()
     private var pendingFeeds = false
-    private val conversationFilter = BehaviorSubject.createDefault(ConversationFilter.All)
+    private val conversationFilter = BehaviorSubject.createDefault<ConversationFilter>(ConversationFilter.All)
+    private var filterChips: ConversationFilterChips? = null
+    private var newListDialog: AlertDialog? = null
     private val querySubject = BehaviorSubject.createDefault("")
     private val debouncedQuery = querySubject.debounce { item ->
         if (item.isEmpty()) Observable.empty()
@@ -136,6 +141,23 @@ class HomeFragment: BaseSupportFragment<HomePresenter, HomeView>(),
         val ac: AccountService.AccountConnections,
         val peers: List<Pair<net.jami.model.ContactViewModel, List<AccountService.DeviceConnection>>>)
 
+    private val filterBackPressedCallback = object : OnBackPressedCallback(false) {
+        override fun handleOnBackPressed() {
+            // Home stays started behind the conversation pane and settings.
+            if (!isVisible || parentFragmentManager.backStackEntryCount > 0 ||
+                parentFragmentManager.findFragmentByTag(ConversationFragment.TAG) != null) {
+                isEnabled = false
+                try {
+                    requireActivity().onBackPressedDispatcher.onBackPressed()
+                } finally {
+                    isEnabled = mBinding != null && conversationFilter.value != ConversationFilter.All
+                }
+                return
+            }
+            selectConversationFilter(ConversationFilter.All)
+        }
+    }
+
     private val searchBackPressedCallback = object : OnBackPressedCallback(false) {
         override fun handleOnBackPressed() {
             collapseSearchActionView()
@@ -151,6 +173,7 @@ class HomeFragment: BaseSupportFragment<HomePresenter, HomeView>(),
     override fun onAttach(context: Context) {
         super.onAttach(context)
         requireActivity().onBackPressedDispatcher.let {
+            it.addCallback(this, filterBackPressedCallback)
             it.addCallback(this, conversationBackPressedCallback)
             it.addCallback(this, searchBackPressedCallback)
         }
@@ -159,7 +182,9 @@ class HomeFragment: BaseSupportFragment<HomePresenter, HomeView>(),
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         savedInstanceState?.getString(STATE_CONVERSATION_FILTER)?.let { name ->
-            val filter = ConversationFilter.entries.find { it.name == name }
+            val filter = if (name == "ContactList") {
+                savedInstanceState.getString(STATE_LIST_FILTER)?.let { ConversationFilter.ContactList(it) }
+            } else ConversationFilter.entries.find { it.name == name }
             if (filter != null) conversationFilter.onNext(filter)
             else Log.w(TAG, "Unknown saved conversation filter: $name")
         }
@@ -168,6 +193,9 @@ class HomeFragment: BaseSupportFragment<HomePresenter, HomeView>(),
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putString(STATE_CONVERSATION_FILTER, checkNotNull(conversationFilter.value).name)
+        (conversationFilter.value as? ConversationFilter.ContactList)?.let {
+            outState.putString(STATE_LIST_FILTER, it.listName)
+        }
     }
 
     override fun onCreateView(
@@ -180,25 +208,11 @@ class HomeFragment: BaseSupportFragment<HomePresenter, HomeView>(),
         newSwarm.setOnClickListener { startNewSwarm() }
         newFeed.setOnClickListener { startNewFeed() }
 
-        conversationFilters.check(
-            when (checkNotNull(conversationFilter.value)) {
-                ConversationFilter.All -> R.id.filter_all
-                ConversationFilter.Contacts -> R.id.filter_contacts
-                ConversationFilter.Groups -> R.id.filter_groups
-                ConversationFilter.Feeds -> R.id.filter_feeds
-            }
-        )
-        conversationFilters.setOnCheckedStateChangeListener { _, checkedIds ->
-            val filter = when (checkedIds.singleOrNull()) {
-                R.id.filter_all -> ConversationFilter.All
-                R.id.filter_contacts -> ConversationFilter.Contacts
-                R.id.filter_groups -> ConversationFilter.Groups
-                R.id.filter_feeds -> ConversationFilter.Feeds
-                else -> return@setOnCheckedStateChangeListener
-            }
-            conversationFilter.onNext(filter)
-            mSmartListFragment?.setConversationFilter(filter)
-            mSmartListFragment?.scrollToTop()
+        filterChips = ConversationFilterChips(
+            conversationFilterBar.conversationFilters, ::selectConversationFilter, ::createContactList
+        ).apply {
+            val selected = checkNotNull(conversationFilter.value)
+            render(listOfNotNull((selected as? ConversationFilter.ContactList)?.listName), selected, false)
         }
 
         // SearchBar is composed of:
@@ -473,6 +487,28 @@ class HomeFragment: BaseSupportFragment<HomePresenter, HomeView>(),
         mBinding = this
     }.root
 
+    private fun selectConversationFilter(filter: ConversationFilter) {
+        filterBackPressedCallback.isEnabled = filter != ConversationFilter.All
+        conversationFilter.onNext(filter)
+        filterChips?.select(filter)
+        mSmartListFragment?.setConversationFilter(filter)
+        mSmartListFragment?.scrollToTop()
+    }
+
+    private fun createContactList() {
+        val account = mAccountService.currentAccount
+        if (account == null || !account.isJami) {
+            Log.w(TAG, "Cannot create a contact list without a Jami account")
+            Toast.makeText(requireContext(), R.string.generic_error, Toast.LENGTH_SHORT).show()
+            return
+        }
+        newListDialog = showCreateContactListDialog(requireContext()) { listName ->
+            ContactPickerFragment.forContactList(
+                account.accountId, listName, account.contacts.values.filterNot { it.isBlocked || it.isUser }
+            ).show(childFragmentManager, ContactPickerFragment.TAG)
+        }
+    }
+
     private fun pendingTitle(isFeed: Boolean): Int =
         if (isFeed) R.string.joinable_feeds else R.string.invitation_card_title
 
@@ -530,9 +566,9 @@ class HomeFragment: BaseSupportFragment<HomePresenter, HomeView>(),
     private fun expandPendingView() {
         val binding = mBinding ?: return
         if (pendingFeeds) {
-            binding.conversationFilters.check(R.id.filter_feeds)
-        } else if (conversationFilter.value == ConversationFilter.Feeds) {
-            binding.conversationFilters.check(R.id.filter_all)
+            binding.conversationFilterBar.conversationFilters.check(R.id.filter_feeds)
+        } else if (conversationFilter.value == ConversationFilter.Feeds || conversationFilter.value is ConversationFilter.ContactList) {
+            binding.conversationFilterBar.conversationFilters.check(R.id.filter_all)
         }
         pendingAdapter?.update(pendingRequests)
         binding.invitationCard.pendingToolbar.setTitle(pendingTitle(pendingFeeds))
@@ -566,10 +602,11 @@ class HomeFragment: BaseSupportFragment<HomePresenter, HomeView>(),
         binding.invitationCard.invitationSummary.isVisible = false
         binding.fragmentContainer.isVisible = false
         binding.newSwarmFab.isVisible = false
-        binding.filterAll.isVisible = !pendingFeeds
-        binding.filterContacts.isVisible = !pendingFeeds
-        binding.filterGroups.isVisible = !pendingFeeds
-        binding.filterFeeds.isVisible = pendingFeeds
+        binding.conversationFilterBar.filterAll.isVisible = !pendingFeeds
+        binding.conversationFilterBar.filterContacts.isVisible = !pendingFeeds
+        binding.conversationFilterBar.filterGroups.isVisible = !pendingFeeds
+        binding.conversationFilterBar.filterFeeds.isVisible = pendingFeeds
+        filterChips?.showListActions(false)
 
         // Display pending list.
         binding.invitationCard.pendingListGroup.isVisible = true
@@ -623,10 +660,11 @@ class HomeFragment: BaseSupportFragment<HomePresenter, HomeView>(),
         binding.invitationCard.invitationSummary.isVisible = true
         binding.newSwarmFab.isVisible = true
         binding.fragmentContainer.isVisible = true
-        binding.filterAll.isVisible = true
-        binding.filterContacts.isVisible = true
-        binding.filterGroups.isVisible = true
-        binding.filterFeeds.isVisible = true
+        binding.conversationFilterBar.filterAll.isVisible = true
+        binding.conversationFilterBar.filterContacts.isVisible = true
+        binding.conversationFilterBar.filterGroups.isVisible = true
+        binding.conversationFilterBar.filterFeeds.isVisible = true
+        filterChips?.showListActions(true)
 
         // Hide pending list.
         binding.invitationCard.pendingListGroup.isVisible = false
@@ -650,6 +688,7 @@ class HomeFragment: BaseSupportFragment<HomePresenter, HomeView>(),
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+        filterBackPressedCallback.isEnabled = conversationFilter.value != ConversationFilter.All
 
         ViewCompat.setOnApplyWindowInsetsListener(mBinding!!.searchView) { v, insets ->
             if (v.paddingTop > 0) {
@@ -674,6 +713,20 @@ class HomeFragment: BaseSupportFragment<HomePresenter, HomeView>(),
 
         mSmartListFragment = mBinding!!.fragmentContainer.getFragment()
         mSmartListFragment?.setConversationFilter(checkNotNull(conversationFilter.value))
+        childFragmentManager.setFragmentResultListener(ContactPickerFragment.RESULT_LIST_CONTACTS, viewLifecycleOwner) { _, result ->
+            val accountId = checkNotNull(result.getString(ContactPickerFragment.RESULT_ACCOUNT))
+            val listName = checkNotNull(result.getString(ContactPickerFragment.RESULT_LIST_NAME))
+            val contacts = checkNotNull(result.getStringArrayList(ContactPickerFragment.RESULT_CONTACTS)).map(Uri::fromString)
+            mDisposable.add(mAccountService.addContactList(accountId, contacts, listName)
+                .observeOn(DeviceUtils.uiScheduler)
+                .subscribe({
+                    if (mAccountService.currentAccount?.accountId == accountId)
+                        selectConversationFilter(ConversationFilter.ContactList(listName))
+                }, { error ->
+                    Log.e(TAG, "Cannot create contact list", error)
+                    Toast.makeText(requireContext(), R.string.contact_lists_save_error, Toast.LENGTH_LONG).show()
+                }))
+        }
 
         disableAppBarScroll()
 
@@ -700,10 +753,14 @@ class HomeFragment: BaseSupportFragment<HomePresenter, HomeView>(),
                 ?.removeAccessibilityStateChangeListener(it)
         }
         a11yListener = null
+        newListDialog?.dismiss()
+        newListDialog = null
+        filterChips = null
         mSmartListFragment = null
         pendingAdapter = null
         pendingRequests = emptyList()
         pendingFeeds = false
+        filterBackPressedCallback.isEnabled = false
         conversationBackPressedCallback.isEnabled = false
         searchAdapter = null
         mBinding = null
@@ -961,13 +1018,24 @@ class HomeFragment: BaseSupportFragment<HomePresenter, HomeView>(),
             }
         )
 
+        mDisposable.add(mAccountService.currentAccountSubject
+            .switchMap { account -> account.loaded.andThen(account.contactLists).map { account to it } }
+            .observeOn(DeviceUtils.uiScheduler)
+            .subscribe({ (account, listNames) ->
+                filterChips?.render(listNames, checkNotNull(conversationFilter.value), account.isJami)
+            }, { error ->
+                Log.e(TAG, "Cannot load contact list filters", error)
+                Toast.makeText(requireContext(), R.string.generic_error, Toast.LENGTH_SHORT).show()
+            }))
+
         mDisposable.add(mAccountService
             .currentAccountSubject
             .switchMap { account ->
                 Observable.combineLatest(
                     account.getPendingSubject(),
-                    conversationFilter.distinctUntilChanged()
-                ) { list, filter ->
+                    conversationFilter.distinctUntilChanged(),
+                    account.contactLists
+                ) { list, filter, _ ->
                     list.filter {
                         filter.matches(it) &&
                             (filter == ConversationFilter.Feeds || it.effectiveMode != Conversation.Mode.Feed)
@@ -2011,7 +2079,7 @@ class HomeFragment: BaseSupportFragment<HomePresenter, HomeView>(),
                     .subscribe({ list ->
                         val (feeds, invitations) = list.partition { it.effectiveMode == Conversation.Mode.Feed }
                         val isFeed = invitations.isEmpty()
-                        mBinding?.conversationFilters?.check(
+                        mBinding?.conversationFilterBar?.conversationFilters?.check(
                             if (isFeed) R.id.filter_feeds else R.id.filter_all
                         )
                         pendingRequests = if (isFeed) feeds else invitations
@@ -2092,6 +2160,7 @@ class HomeFragment: BaseSupportFragment<HomePresenter, HomeView>(),
     companion object {
         private val TAG = HomeFragment::class.simpleName!!
         private const val STATE_CONVERSATION_FILTER = "conversation_filter"
+        private const val STATE_LIST_FILTER = "list_filter"
     }
 
 }

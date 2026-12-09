@@ -1,5 +1,5 @@
 diff --git a/src/data_transfer.cpp b/src/data_transfer.cpp
-index 04f702c57..32eb1ae16 100644
+index 6c90379..d95dec0 100644
 --- a/src/data_transfer.cpp
 +++ b/src/data_transfer.cpp
 @@ -25,7 +25,9 @@
@@ -12,10 +12,10 @@ index 04f702c57..32eb1ae16 100644
  #include <limits>
  
  #include <opendht/rng.h>
-@@ -177,6 +179,18 @@ OutgoingFile::process()
- {
-     if (!channel_ or !stream_ or !stream_.is_open())
+@@ -192,6 +194,18 @@ OutgoingFile::process()
+         finish(libjami::DataTransferEventCode::closed_by_peer);
          return;
+     }
 +    // SK-OUTPROGRESS: a peer has started pulling this file. Upstream tells the sending client
 +    // nothing until the last byte is written; announce the start and keep a byte count that
 +    // TransferManager::info() serves under "<fileId>?sk-out".
@@ -31,7 +31,7 @@ index 04f702c57..32eb1ae16 100644
      auto correct = false;
      stream_.seekg(static_cast<long>(start_), std::ios::beg);
      try {
-@@ -192,6 +206,7 @@ OutgoingFile::process()
+@@ -207,6 +221,7 @@ OutgoingFile::process()
              channel_->write(reinterpret_cast<const uint8_t*>(buffer.data()), gcount, ec);
              if (ec)
                  break;
@@ -39,15 +39,15 @@ index 04f702c57..32eb1ae16 100644
          }
          if (!ec)
              correct = true;
-@@ -199,6 +214,7 @@ OutgoingFile::process()
+@@ -214,6 +229,7 @@ OutgoingFile::process()
      } catch (const std::exception& e) {
          JAMI_WARNING("Failed to read from stream: {}", e.what());
      }
 +    skActive_ = false;
-     if (!isUserCancelled_) {
-         // NOTE: emit(code) MUST be changed to improve handling of multiple destinations
-         // But for now, we can just avoid to emit errors to the client, because for outgoing
-@@ -536,6 +552,23 @@ TransferManager::info(const std::string& fileId, std::string& path, int64_t& tot
+     finish(correct ? libjami::DataTransferEventCode::finished : libjami::DataTransferEventCode::closed_by_peer);
+ }
+ 
+@@ -573,6 +589,23 @@ TransferManager::info(const std::string& fileId, std::string& path, int64_t& tot
      if (pimpl_->to_.empty())
          return false;
  
@@ -72,7 +72,7 @@ index 04f702c57..32eb1ae16 100644
      auto itW = pimpl_->waitingIds_.find(fileId);
      std::filesystem::path transferPath;
 diff --git a/src/data_transfer.h b/src/data_transfer.h
-index 9687f5eec..87b2e1ae2 100644
+index 9255266..136502f 100644
 --- a/src/data_transfer.h
 +++ b/src/data_transfer.h
 @@ -21,6 +21,7 @@
@@ -83,7 +83,7 @@ index 9687f5eec..87b2e1ae2 100644
  #include <fstream>
  #include <functional>
  #include <memory>
-@@ -127,10 +128,19 @@ public:
+@@ -128,6 +129,12 @@ public:
      void process() override;
      void cancel() override;
  
@@ -94,6 +94,9 @@ index 9687f5eec..87b2e1ae2 100644
 +    const std::string& skFileId() const { return fileId_; }
 +
  private:
+     void emitOutgoingFileTransferEvent(libjami::DataTransferEventCode code);
+     void finish(libjami::DataTransferEventCode code);
+@@ -136,6 +143,9 @@ private:
      std::ifstream stream_;
      size_t start_ {0};
      size_t end_ {0};
