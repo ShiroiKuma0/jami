@@ -7,6 +7,55 @@ listed is built on top of stock.
 
 ---
 
+## Unreleased
+
+Built on upstream 20261208-01 at `5e69006b6` (2026-12-09), the tip of upstream's `master`, one
+commit past the tag `android/release_508`.
+
+### 白い熊 GNU Jami
+
+#### 🔄 Carried over the new base
+
+- Contact lists take the black-yellow theme (the list chips use the roles of the old label chip),
+  and all their strings are in Japanese and Czech.
+- The home screen, the share screen, the contact picker and a contact's details keep our additions
+  beside upstream's contact lists (connection dialog, “from” account, our create button wording,
+  the decline-with-message replies).
+- The daemon patches `jami-outgoing-transfer-progress`, `jami-audio-rtp-diag` and
+  `jami-publish-current-crl-only` are regenerated for the reworked transfer, call-media and
+  account code; the other 22 apply unchanged.
+
+#### 📦 Packaging
+
+- The build's contrib gate now follows upstream's whole package directory, not only its version
+  line: a package that gains an upstream patch (pjproject) or a configure flag (gnutls) without a
+  new version is rebuilt, and a rebuilt pjproject rebuilds dhtnet.
+
+### Upstream GNU Jami 0fc04d099..5e69006b6
+
+- Contacts can be organised into named lists that are private and synchronised between the
+  account's devices; the conversation list has filter chips for them, and a contact's lists show
+  in its row and in its details (`2dc09fadf`, `efb963802`, `1690fb03a`, `ba43c96e4`).
+- Sharing can send the shared content individually to every contact of a list (`94a91ace1`).
+- A conversation the daemon adds appears at once, through a new daemon signal (`1527320e6`).
+- Android's system backup and device transfer are disabled before Android 16 (`d7bc9cf29`).
+- A crash when the corners of a file bubble were drawn is fixed (`d79c4c673`).
+- IPv6 addresses are detected more reliably (`6aa2ca4b2`).
+- “Exposed services” are renamed “shared services”, following the daemon (`7e8edd73e`,
+  `91b775911`).
+- Dependencies: AGP 9.5.3, protobuf plugin 0.10.1, camerax 1.7.0, lifecycle 2.11.1, glide 5.0.10,
+  Firebase messaging 26.0.2, UnifiedPush connector 3.3.6 (`6fa292009`, `facef5003`, `14c9686aa`).
+- Translations updated (`cd7bd8fdf`); version 20261208-01, code 508 (`650bb031d`); Docker release
+  dependencies (`5e69006b6`).
+- Daemon `e62dfcb61..8ce4ec2af` (137 commits, `a2deb561a`): calls can negotiate DTLS-SRTP and carry
+  their media on one socket, with recovery of lost packets and congestion control; many call,
+  conference and video fixes; account and contact metadata synchronised across devices; mobile
+  announcements must be signed; accepted entries are synchronised before a conversation is cloned;
+  a typed file-request connection and an outgoing transfer event; feeds can invite all contacts;
+  gnutls with DTLS-SRTP support, pjproject with SDP limits and a larger packet size.
+
+---
+
 ## 20261106-01+2026-11-18.16-14.g0fc04d09+063 — 2026-12-08
 
 Built on upstream 20261106-01 at `0fc04d099`, the same base as `+062`; nothing new from upstream.
